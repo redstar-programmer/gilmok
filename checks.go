@@ -241,6 +241,20 @@ func (a *App) checkCaddy() CheckResult {
 			r.add("compose", "이미지 업데이트", "skip", "Docker가 아닌 Caddy는 길목에서 업데이트하지 않습니다 (caddy upgrade 또는 설치 프로그램 사용)")
 		}
 	}
+	// the request log, end to end: a marked request through Caddy must come back through the log
+	if docker && running && st.DashLogs {
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		host, err := a.runCanary(ctx)
+		cancel()
+		switch {
+		case host == "" && err == nil:
+			r.add("canary", "요청 로그 실제 기록", "skip", "시험할 사이트가 없습니다 (켜진 Caddy 사이트 중 mTLS가 아닌 것)")
+		case err != nil:
+			r.add("canary", "요청 로그 실제 기록", "warn", err.Error())
+		default:
+			r.add("canary", "요청 로그 실제 기록", "ok", host+" 로 보낸 시험 요청이 요청 로그에 들어왔습니다")
+		}
+	}
 	r.finish()
 	return r
 }

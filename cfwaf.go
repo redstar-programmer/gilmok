@@ -344,7 +344,8 @@ func desiredSpecs(d Data, ids *CFWAFState) []ruleSpec {
 		return CFRule{Ref: refAllow, Action: "skip", ActionParameters: map[string]any{"ruleset": "current"},
 			Expression: "ip.src in {" + strings.Join(ips, " ") + "}", Description: descAllow}, err
 	})
-	add("crowdsec", "CrowdSec 차단 목록", cfPhase, &ids.CsRuleID, st.UseCrowdSec && st.CrowdSecEnabled && st.CrowdSecSync, func() (CFRule, error) {
+	// one IP list and one rule for CrowdSec bans and the subscribed blocklists (blocklist.go)
+	add("crowdsec", "차단 목록 (CrowdSec · 외부 목록)", cfPhase, &ids.CsRuleID, (st.UseCrowdSec && st.CrowdSecEnabled && st.CrowdSecSync) || st.CfBlockSubs, func() (CFRule, error) {
 		return CFRule{Ref: refCrowdSec, Action: "block", Expression: "ip.src in $" + csListName, Description: descCrowdSec}, nil
 	})
 	add("threat", "위협 차단", cfPhase, &ids.ThreatRuleID, st.CfThreatRule, func() (CFRule, error) {

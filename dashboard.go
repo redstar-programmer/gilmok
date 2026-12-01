@@ -899,6 +899,9 @@ func (a *App) postDashData(w http.ResponseWriter, r *http.Request) {
 		stream["lastTs"] = a.mon.lastTs
 	}
 	a.mon.mu.Unlock()
+	if c := a.canaryView(); c != nil {
+		stream["canary"] = c
+	}
 	writeJSON(w, 200, map[string]any{"now": time.Now().UnixMilli(), "stream": stream, "data": data})
 }
 

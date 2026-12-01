@@ -1669,9 +1669,14 @@ function paintStream() {
   }
   if (DASH.at) { chip.replaceChildren(statusPill('warn', '정한 기간 — 자동 새로고침 안 함')); return; }
   if (!statsSource()) { chip.replaceChildren(h('span', { class: 'muted small' }, '요청 통계 수집 안 함')); return; }
+  // canary: Gilmok's own test request every 15 minutes — proves requests really reach the log
+  const c = s.canary;
+  const canary = c && s.ok ? (c.ok
+    ? h('span', { class: 'small muted', title: '길목이 15분마다 시험 요청을 보내 요청 기록까지 닿는지 확인합니다' }, ` · 기록 확인 ${ago(c.at)}`)
+    : statusPill('warn', `시험 요청이 기록되지 않음${c.err ? ` — ${c.err}` : ''}`)) : null;
   chip.replaceChildren(s.ok
     ? statusPill('good', `${statsSource() === 'file' ? 'Caddy 접근 로그 파일 수집 중' : 'Caddy 로그 수집 중'}${s.lastTs ? ` · 마지막 요청 ${ago(s.lastTs)}` : ''}`)
-    : statusPill('crit', `로그 수집 끊김${s.error ? ` — ${s.error}` : ''}`));
+    : statusPill('crit', `로그 수집 끊김${s.error ? ` — ${s.error}` : ''}`), ...(canary ? [canary] : []));
 }
 
 async function pollDash(now) {

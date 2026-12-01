@@ -23,6 +23,9 @@ type App struct {
 	usersMu sync.Mutex // Authelia users: read-modify-write of users_database.yml
 	cfwafMu sync.Mutex // Cloudflare WAF rules apply
 	mapc    mapChecker // network map: device status checks
+	ntf     *notifier  // notifications (notify.go)
+	canary  canaryState
+	blk     blkState   // external blocklists (blocklist.go)
 	csMu    sync.Mutex // CrowdSec → Cloudflare list sync
 	faultMu sync.Mutex
 	fault   string // one-shot fault injection (GM_DEV_FAULTS=1 only)
@@ -273,7 +276,7 @@ func restoreAuthelia(L *logger, st Settings, path string, old []byte) {
 // Apply generates, validates and applies everything, rolling back on failure.
 // Order: validate both → backup → Authelia (restart) → Caddy (reload) → DNS.
 // A Caddy failure rolls Authelia back too, so both stay on the same generation.
-func (a *App) Apply(allowIPChange bool) ([]string, error) {
+func (a *App) Apply(allowIPChange bool, skip ...string) ([]string, error) {
 	if strings.TrimSpace(a.store.Snapshot().Settings.Domain) == "" {
 		return nil, errors.New("도메인이 정해져 있지 않습니다 — 설정 탭 › 도메인에서 먼저 정하세요")
 	}
@@ -293,6 +296,7 @@ func (a *App) Apply(allowIPChange bool) ([]string, error) {
 	var authNext string
 	var err error
 	var heldMTLS []string // mTLS sites left out of this apply (no CA yet) — stay pending
+	var genForDiag Data   // what the Caddyfile was built from (to name the failing site)
 	if st.UseCaddy {
 		if strings.TrimSpace(st.CaddyBase) == "" {
 			return L.lines, fmt.Errorf("Caddy 기본 골격이 비어 있습니다. 먼저 기존 설정을 가져오세요")
@@ -304,10 +308,33 @@ func (a *App) Apply(allowIPChange bool) ([]string, error) {
 		if len(heldMTLS) > 0 {
 			L.f("• %s", mtlsHeldText(heldMTLS))
 		}
+		// sites the user chose to leave out after a failed validation (diagnose.go) — stay pending
+		if len(skip) > 0 {
+			var skipped []string
+			svcs := make([]*Service, 0, len(gen.Services))
+			for _, s := range gen.Services {
+				if contains(skip, s.ID) && s.Enabled {
+					cp := *s
+					cp.Enabled = false
+					svcs = append(svcs, &cp)
+					skipped = append(skipped, s.Subdomain)
+					continue
+				}
+				svcs = append(svcs, s)
+			}
+			gen.Services = svcs
+			if len(skipped) > 0 {
+				L.f("• 이번 적용에서 뺀 사이트: %s (검증에 실패했던 사이트 — 「적용 대기」에 남습니다)", strings.Join(skipped, ", "))
+				for _, x := range skipped {
+					heldMTLS = append(heldMTLS, x+" (이번 적용에서 뺌)")
+				}
+			}
+		}
 		if t := a.geoHeld(gen); t != "" {
 			L.f("• %s", t)
 		}
 		caddyNext = GenerateCaddyfile(gen)
+		genForDiag = gen
 		if caddyCur, err = os.ReadFile(st.CaddyfilePath); err != nil {
 			return L.lines, fmt.Errorf("현재 Caddyfile을 읽지 못했습니다 (되돌릴 원본이 없어 중단): %w", err)
 		}
@@ -337,7 +364,16 @@ func (a *App) Apply(allowIPChange bool) ([]string, error) {
 	if caddyChanged {
 		L.f("▶ Caddyfile 검증")
 		if err := validateCaddy(st, caddyNext); err != nil {
-			return L.lines, err
+			culprits, hint := diagnoseCaddy(err.Error(), caddyNext, genForDiag)
+			msg := err.Error()
+			if len(culprits) > 0 {
+				L.f("  ✗ 문제 사이트: %s", culpritText(culprits))
+				msg = "문제 사이트: " + culpritText(culprits) + "\n" + msg
+			}
+			if hint != "" {
+				L.f("  → %s", hint)
+			}
+			return L.lines, &caddyApplyError{msg: msg, Culprits: culprits, Hint: hint}
 		}
 		L.f("  ✓ 문법/모듈 검증 통과")
 	} else if st.UseCaddy {

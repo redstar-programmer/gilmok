@@ -1388,9 +1388,10 @@ function openServiceDrawer(svc, preset) {
     h('summary', null, '고급 설정', h('span', { class: 'hint' }, ' — 응답 압축 · 추가 Caddy 지시어 · DNS 자동 관리 · DNS 전용')),
     h('div', { class: 'stack' }, use('caddy') ? encodeSw : null, extraField, manageDns, dnsOnly));
 
+  const siteOpts = siteOptsBox(s);
   const errEl = h('p', { class: 'form-error', role: 'alert', hidden: true });
   const form = h('form', { class: 'stack', novalidate: true },
-    errEl, domField, subField, noCaddy, upField, exposure, publicBox, tsNote, authBox, wafBox, opts, notesField, advanced);
+    errEl, domField, subField, noCaddy, upField, exposure, publicBox, tsNote, authBox, wafBox, opts, notesField, siteOpts.el, advanced);
 
   const sync = () => {
     const isPublic = exposure.get() === 'public';
@@ -1402,6 +1403,7 @@ function openServiceDrawer(svc, preset) {
     upField.hidden = only || !use('caddy');
     authBox.hidden = only || !use('authelia');
     wafBox.hidden = only || !use('caddy');
+    siteOpts.el.hidden = only || !use('caddy');
     extraField.hidden = only || !use('caddy');
     manageDns.hidden = !use('cloudflare');
     dnsOnly.hidden = !use('caddy') || !use('cloudflare');
@@ -1449,6 +1451,7 @@ function openServiceDrawer(svc, preset) {
       enabled: enabled.input.checked,
       manageDns: use('cloudflare') ? manageDns.input.checked : s.manageDns,
       dnsOnly: use('caddy') && use('cloudflare') ? dnsOnly.input.checked : s.dnsOnly,
+      ...(use('caddy') ? siteOpts.read() : {}),
     };
     if (!body.subdomain) {
       sub.setAttribute('aria-invalid', 'true');
@@ -1632,14 +1635,15 @@ async function openApply() {
 
   applyBtn.disabled = false;
   applyBtn.textContent = nothing ? '정리' : '적용';
-  applyBtn.addEventListener('click', async () => {
+  const allowIpChange = !!(ipBox && allowIp.input.checked);
+  const run = async (skip) => {
     d.lock(true);
     applyBtn.disabled = true;
     closeBtn.disabled = true;
     body.replaceChildren(spinnerRow(authRestart ? '적용 중… Authelia 재시작을 기다리는 중 (최대 1분)' : '적용 중…'));
     let res;
     try {
-      res = await api('POST', '/api/apply', { allowIpChange: !!(ipBox && allowIp.input.checked) });
+      res = await api('POST', '/api/apply', { allowIpChange: allowIpChange || !!(ipBox && allowIp.input.checked), skip: skip || [] });
     } catch (ex) {
       res = { ok: false, error: ex.message, log: [] };
     }
@@ -1647,12 +1651,13 @@ async function openApply() {
     applyBtn.remove();
     closeBtn.disabled = false;
     closeBtn.className = 'btn primary';
-    body.replaceChildren(resultView(res));
+    body.replaceChildren(resultView(res, res.ok ? null : applyDiagnosis(res, skip && skip.length ? null : run)));
     closeBtn.focus();
-    toast(res.ok ? '적용 완료' : '적용 실패 — 로그를 확인하세요', res.ok ? 'ok' : 'err');
+    toast(res.ok ? (skip && skip.length ? `적용 완료 — ${skip.length}개 사이트는 빼고 반영했습니다` : '적용 완료') : '적용 실패 — 로그를 확인하세요', res.ok ? 'ok' : 'err');
     S.dns = null;
     try { await refreshState(); renderPanel(); } catch { /* ignore */ }
-  }, { once: true });
+  };
+  applyBtn.addEventListener('click', () => run(), { once: true });
   applyBtn.focus();
 }
 
@@ -3476,7 +3481,9 @@ function renderGilmok(panel) {
     { id: 'people', title: '계정', aside: true, desc: '내 계정과, 권한이 있으면 다른 사람의 계정·역할.', children: [
       myAccountStep(),
       can('accounts') && accountsStep(() => L),
+      tokensStep(() => L),
     ] },
+    notifyStep(() => L),
     { ...securityStep(), aside: true },
   ].filter(Boolean);
   steps.push({ id: 'lang', title: '화면 언어', aside: true, desc: '이 설치의 모든 사용자에게 보이는 화면 언어입니다. 바꾸면 화면을 다시 불러옵니다.',
@@ -3490,7 +3497,10 @@ function renderGilmok(panel) {
       h('dt', null, '마지막 적용'), h('dd', null, fmtTime(st.lastApplied) || '—'),
       h('dt', null, '공인 IP'), h('dd', null, st.lastPublicIp || '—'),
       use('cloudflare') ? [h('dt', null, 'Cloudflare'), h('dd', null, st.cfConfigured ? '토큰 설정됨' : '토큰 없음')] : null,
-      h('dt', null, '구성요소'), h('dd', null, usedNames().join(' · ') || '—')) });
+      h('dt', null, '구성요소'), h('dd', null, usedNames().join(' · ') || '—'),
+      h('dt', null, '비밀번호 분실'), h('dd', null, h('span', { class: 'small' }, '길목이 도는 곳에서 ',
+        h('code', { translate: 'no' }, 'docker exec -it <길목 컨테이너> gilmok reset-password --user <계정>'),
+        ' — 임시 비밀번호를 정해 주고 잠금·신뢰 기기·세션을 풉니다 (--clear-2fa: 2단계 인증도 해제).'))) });
 
   const wizBtn = h('button', { type: 'button', class: 'btn sm', disabled: !(can('config') && can('system')) }, '설정 마법사 열기');
   wizBtn.addEventListener('click', openSetupChooser);

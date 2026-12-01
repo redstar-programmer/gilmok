@@ -27,9 +27,12 @@ import (
 //go:embed web
 var webFS embed.FS
 
-var version = "0.1.26"
+var version = "0.1.27"
 
 func main() {
+	if runCLI(os.Args) { // gilmok reset-password … (recovery.go)
+		return
+	}
 	dataDir := env("GM_DATA", "/data")
 	store, err := OpenStore(filepath.Join(dataDir, "gilmok.json"))
 	if err != nil {
@@ -81,6 +84,11 @@ func main() {
 
 	handler := app.handler()
 	go app.auth.sessionSaver()
+	go app.notifyLoop(context.Background())
+	go app.recoveryWatch()
+	go app.canaryLoop(context.Background())
+	go app.backupLoop()
+	go app.blocklistLoop()
 
 	addr := env("GM_LISTEN", ":8080")
 	log.Printf("Gilmok %s listening on %s", version, addr)
@@ -93,6 +101,12 @@ func (app *App) handler() http.Handler {
 	mux := http.NewServeMux()
 	auth := newAuth(app)
 	app.auth = auth
+	if app.ntf == nil {
+		app.ntf = newNotifier(app)
+	}
+	if app.ldb != nil {
+		app.ldb.onEvent = app.ntf.push
+	}
 
 	// auth (no session yet) — writes still need the UI's X-GM header (a plain cross-site form cannot
 	// add it), as the session routes do
@@ -179,6 +193,9 @@ func (app *App) handler() http.Handler {
 	api.HandleFunc("POST /api/auth/recovery", S(auth.recoveryRegen))
 	api.HandleFunc("POST /api/auth/bootstrap", auth.bootstrap)
 	api.HandleFunc("GET /api/accounts", auth.listAccounts)
+	api.HandleFunc("GET /api/tokens", auth.listTokens)
+	api.HandleFunc("POST /api/tokens", S(auth.createToken))
+	api.HandleFunc("DELETE /api/tokens/{id}", auth.deleteToken)
 	api.HandleFunc("POST /api/accounts/require-2fa", S(auth.requireTwoFactor))
 	api.HandleFunc("POST /api/accounts", S(auth.createAccount))
 	api.HandleFunc("PUT /api/accounts/{name}", S(auth.updateAccount))
@@ -201,6 +218,16 @@ func (app *App) handler() http.Handler {
 	api.HandleFunc("POST /api/dash/data", app.postDashData)
 	api.HandleFunc("GET /api/dash/vars", app.getDashVars)
 	api.HandleFunc("GET /api/netmap", app.getNetMap)
+	api.HandleFunc("GET /api/notify", app.getNotify)
+	api.HandleFunc("GET /api/config/backups", app.getConfigBackups)
+	api.HandleFunc("GET /api/cfwaf/blocklist", app.getBlocklist)
+	api.HandleFunc("POST /api/cfwaf/blocklist/refresh", app.postBlocklistRefresh)
+	api.HandleFunc("POST /api/config/backups", app.postConfigBackupNow)
+	api.HandleFunc("GET /api/config/backups/{name}", app.getConfigBackupFile)
+	api.HandleFunc("POST /api/notify/channels", S(app.saveNotifyChannel))
+	api.HandleFunc("PUT /api/notify/channels/{id}", S(app.saveNotifyChannel))
+	api.HandleFunc("DELETE /api/notify/channels/{id}", S(app.deleteNotifyChannel))
+	api.HandleFunc("POST /api/notify/test", app.testNotifyChannel)
 	api.HandleFunc("PUT /api/netmap", app.putNetMap)
 	api.HandleFunc("GET /api/netmap/status", app.getNetMapStatus)
 	api.HandleFunc("POST /api/netmap/check", app.postNetMapCheck)
@@ -305,7 +332,7 @@ func (a *App) getState(w http.ResponseWriter, r *http.Request) {
 	d := a.store.Snapshot()
 	sortServices(d.Services)
 	writeJSON(w, 200, map[string]any{
-		"settings": d.Settings, "services": d.Services, "dirty": d.Dirty,
+		"settings": d.Settings, "services": publicServices(d.Services), "dirty": d.Dirty,
 		"lastApplied": d.LastApplied, "lastPublicIp": d.LastPublicIP,
 		"cfConfigured": a.cf.Configured(), "cfTokenSource": cfTokenSourceName(), "version": version,
 		"pending": d.Pending, "managedDns": d.ManagedDNS, "managedDns6": d.ManagedDNS6,
@@ -384,7 +411,7 @@ func (a *App) saveService(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.detectSelf() // a site whose upstream is this container becomes 「길목 사이트」 (proxy header)
-	writeJSON(w, 200, in)
+	writeJSON(w, 200, publicServices([]*Service{&in})[0])
 }
 
 func (a *App) deleteService(w http.ResponseWriter, r *http.Request) {
@@ -658,19 +685,27 @@ func (a *App) getPlan(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	d := a.store.Snapshot()
 	p := a.plan(ctx, d, r.URL.Query().Get("dns") != "0")
-	p.CaddyNext, p.CaddyCurrent = maskProxySecret(p.CaddyNext, d.ProxySecret), maskProxySecret(p.CaddyCurrent, d.ProxySecret)
+	p.CaddyNext, p.CaddyCurrent = maskBcrypt(maskProxySecret(p.CaddyNext, d.ProxySecret)), maskBcrypt(maskProxySecret(p.CaddyCurrent, d.ProxySecret))
 	writeJSON(w, 200, p)
 }
 
 func (a *App) postApply(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		AllowIPChange bool `json:"allowIpChange"`
+		AllowIPChange bool     `json:"allowIpChange"`
+		Skip          []string `json:"skip"` // services left out of this apply (after a failed validation)
 	}
 	_ = readJSON(r, &in) // empty body = defaults
-	lines, err := a.Apply(in.AllowIPChange)
+	if len(in.Skip) > 100 {
+		in.Skip = in.Skip[:100]
+	}
+	lines, err := a.Apply(in.AllowIPChange, in.Skip...)
 	res := map[string]any{"log": lines, "ok": err == nil}
 	if err != nil {
 		res["error"] = err.Error()
+		var ce *caddyApplyError
+		if errors.As(err, &ce) {
+			res["culprits"], res["hint"] = ce.Culprits, ce.Hint
+		}
 	}
 	writeJSON(w, 200, res)
 }
@@ -1057,7 +1092,7 @@ func checkTopoHops(hops []TopoHop) error {
 func normalizeSettings(p *Settings) error {
 	in := *p
 	defer func() { *p = in }()
-	in.LogInit, in.SecInit, in.UseInit, in.UseTSInit = true, true, true, true
+	in.LogInit, in.SecInit, in.UseInit, in.UseTSInit, in.BackupInit = true, true, true, true, true
 	if !in.UseCloudflare {
 		in.CrowdSecSync = false // bans are pushed to Cloudflare; without it CrowdSec only decides
 	}
@@ -1163,6 +1198,16 @@ func normalizeSettings(p *Settings) error {
 	clamp(&in.SecIdleMin, 5, 1440, 30)
 	clamp(&in.SecAbsHours, 1, 720, 12)
 	clamp(&in.SecReauthMin, 1, 120, 10)
+	in.BackupHour = min(max(in.BackupHour, 0), 23)
+	if u, err := checkBlocklistURLs(in.CfBlockSubURLs); err != nil {
+		return err
+	} else {
+		in.CfBlockSubURLs = u
+	}
+	if in.CfBlockSubs && strings.TrimSpace(in.CfBlockSubURLs) == "" {
+		return errors.New("구독할 차단 목록 주소를 하나 이상 넣으세요")
+	}
+	in.BackupKeep = min(max(in.BackupKeep, 0), 365)
 	// 0 = the default (30 days, see trustDays) — kept as 0 so older data does not look like a
 	// security setting someone changed (that would demand the 「계정·접근 보안」 permission)
 	in.SecTrustDays = min(max(in.SecTrustDays, 0), 90)

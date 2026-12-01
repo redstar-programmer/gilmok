@@ -44,7 +44,19 @@ type Service struct {
 	WAFExclude  []WafExclusion `json:"wafExclude,omitempty"`  // CRS rules switched off for this site only
 	Guard       bool           `json:"guard"`                 // Caddy basic blocking (bots / attack paths), see guard.go
 	NoEncode    bool           `json:"noEncode,omitempty"`    // response compression off (on by default: encode zstd gzip)
-	Updated     time.Time      `json:"updated"`               //
+	// site options (siteopts.go)
+	MoreUpstreams []string    `json:"moreUpstreams,omitempty"` // more backends (load balancing)
+	LBPolicy      string      `json:"lbPolicy,omitempty"`      // "" (random) | round_robin | least_conn | ip_hash | first
+	HealthURI     string      `json:"healthUri,omitempty"`     // active health check path
+	RedirectTo    string      `json:"redirectTo,omitempty"`    // redirect-only site
+	RedirectCode  int         `json:"redirectCode,omitempty"`  // 301 | 302 | 307 | 308
+	RedirectPath  bool        `json:"redirectPath,omitempty"`  // keep the path and query
+	Maintenance   bool        `json:"maintenance,omitempty"`   // a maintenance page instead of the service
+	MaintMsg      string      `json:"maintMsg,omitempty"`      //
+	SecHeaders    bool        `json:"secHeaders,omitempty"`    // HSTS · nosniff · frame · referrer
+	BasicAuth     []BasicUser `json:"basicAuth,omitempty"`     // simple password (bcrypt hashes)
+	AllowIPs      []string    `json:"allowIps,omitempty"`      // only these client IPs / CIDRs (needs real client IPs)
+	Updated       time.Time   `json:"updated"`                 //
 }
 
 type Settings struct {
@@ -143,13 +155,21 @@ type Settings struct {
 	CrowdSecMode      string `json:"crowdsecMode"`      // "" = a Docker container, "external" = reached through the LAPI only
 	CrowdSecMachine   string `json:"crowdsecMachine"`   // external: machine account for manual decisions (password in <data>/secrets)
 	// automatic image updates (autoupdate.go): per component, once a day at AutoUpdateHour (local)
-	AutoUpdateCaddy    bool   `json:"autoUpdateCaddy"`
-	AutoUpdateAuthelia bool   `json:"autoUpdateAuthelia"`
-	AutoUpdateCrowdSec bool   `json:"autoUpdateCrowdSec"`
-	AutoUpdateHour     int    `json:"autoUpdateHour"`
-	CrowdSecLAPI       string `json:"crowdsecLapi"`     // e.g. http://crowdsec:8080
-	CrowdSecSync       bool   `json:"crowdsecSync"`     // push bans to Cloudflare
-	CrowdSecInterval   int    `json:"crowdsecInterval"` // seconds
+	AutoUpdateCaddy    bool `json:"autoUpdateCaddy"`
+	AutoUpdateAuthelia bool `json:"autoUpdateAuthelia"`
+	AutoUpdateCrowdSec bool `json:"autoUpdateCrowdSec"`
+	AutoUpdateHour     int  `json:"autoUpdateHour"`
+	// scheduled settings backups (backupsched.go): daily at BackupHour, the newest BackupKeep files
+	BackupDaily bool `json:"backupDaily"`
+	BackupHour  int  `json:"backupHour"`
+	BackupKeep  int  `json:"backupKeep"`
+	BackupInit  bool `json:"backupInit"` // set once (older data gets daily backups switched on)
+	// external blocklists blocked at Cloudflare's edge (blocklist.go) — share the CrowdSec IP list
+	CfBlockSubs      bool   `json:"cfBlockSubs"`
+	CfBlockSubURLs   string `json:"cfBlockSubUrls"`   // https URLs, one per line
+	CrowdSecLAPI     string `json:"crowdsecLapi"`     // e.g. http://crowdsec:8080
+	CrowdSecSync     bool   `json:"crowdsecSync"`     // push bans to Cloudflare
+	CrowdSecInterval int    `json:"crowdsecInterval"` // seconds
 
 	// Components in use. Every deployment differs (Caddy only, Caddy + Authelia, DNS only, …):
 	// nothing else in the app may assume a component exists unless its flag is on.
@@ -261,6 +281,7 @@ type Data struct {
 	Services        []*Service               `json:"services"`
 	AdminHash       string                   `json:"adminHash,omitempty"` // before accounts (migrated to Accounts)
 	Accounts        []*Account               `json:"accounts"`
+	APITokens       []*APIToken              `json:"apiTokens,omitempty"` // apitoken.go (hashes only)
 	Roles           []*Role                  `json:"roles"`
 	LastApplied     time.Time                `json:"lastApplied"`
 	LastPublicIP    string                   `json:"lastPublicIp"`
@@ -274,6 +295,7 @@ type Data struct {
 	MTLS            MTLSState                `json:"mtls"`                  // Cloudflare client certificate Gilmok made (mtls.go)
 	Dashboard       []Widget                 `json:"dashboard"`             // nil = default layout
 	NetMap          *NetMap                  `json:"netMap,omitempty"`      // 서비스 탭 › 네트워크 (display only)
+	Notify          *NotifyConf              `json:"notify,omitempty"`      // notification channels (secrets: never sent to the UI / exported)
 	ProxySecret     string                   `json:"proxySecret"`           // header Caddy adds for Gilmok's own site (never sent to the UI)
 	TOTPSecret      string                   `json:"totpSecret,omitempty"`  // before accounts (migrated)
 	TOTPPending     string                   `json:"totpPending,omitempty"` //
@@ -343,12 +365,13 @@ func baseSettings() Settings {
 		CfAsnAction:       "managed_challenge",
 		CrowdSecContainer: "crowdsec",
 		AutoUpdateHour:    4,
-		CrowdSecLAPI:      "http://crowdsec:8080",
-		CrowdSecInterval:  60,
-		DashLogs:          true, // new installs; older data files keep false until turned on
-		CaddyMode:         "docker",
-		CaddyBin:          "caddy",
-		CaddyAdmin:        "http://host.docker.internal:2019",
+		BackupDaily:       true, BackupHour: 3, BackupKeep: 14, BackupInit: true,
+		CrowdSecLAPI:     "http://crowdsec:8080",
+		CrowdSecInterval: 60,
+		DashLogs:         true, // new installs; older data files keep false until turned on
+		CaddyMode:        "docker",
+		CaddyBin:         "caddy",
+		CaddyAdmin:       "http://host.docker.internal:2019",
 
 		LogInit: true, LogRequests: true, LogMetrics: true, LogKeepEventsOnStop: true,
 		LogRetReqDays: 7, LogRetMetricDays: 90, LogRetAuditDays: 365, LogRetSecurityDays: 180, LogRetSystemDays: 30,
@@ -422,6 +445,9 @@ func OpenStore(path string) (*Store, error) {
 		st.LogInit, st.LogRequests, st.LogMetrics, st.LogKeepEventsOnStop = true, true, true, true
 		st.LogRetReqDays, st.LogRetMetricDays, st.LogRetAuditDays, st.LogRetSecurityDays, st.LogRetSystemDays = 7, 90, 365, 180, 30
 		st.LogMaxDBMB, st.DiskWarnPct, st.DiskCritPct, st.DiskStopPct = 2048, 20, 10, 5
+	}
+	if !st.BackupInit {
+		st.BackupInit, st.BackupDaily, st.BackupHour, st.BackupKeep = true, true, 3, 14
 	}
 	if !st.SecInit {
 		st.SecInit, st.SecIdleMin, st.SecAbsHours, st.SecReauthMin = true, 30, 12, 10

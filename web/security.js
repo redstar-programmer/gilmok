@@ -528,6 +528,10 @@ function cfWafStep(getL) {
     { title: 'CrowdSec 차단 목록', icon: 'shield', desc: 'CrowdSec이 판정한 공격 IP를 엣지에서 차단합니다. 켜고 끄기는 CrowdSec 탭에서 합니다.',
       defs: [], badge: h('span', { class: `badge ${use('crowdsec') && s.crowdsecEnabled && s.crowdsecSync ? 'ok' : 'muted'}` }, use('crowdsec') && s.crowdsecEnabled && s.crowdsecSync ? '사용' : '사용 안 함'),
       extra: h('div', { class: 'row' }, csGo) },
+    { title: '외부 차단 목록 구독', icon: 'shield', desc: '공개된 공격 IP 목록(Spamhaus DROP, FireHOL 등)을 12시간마다 받아 엣지에서 차단합니다. 사설·Tailscale 대역은 자동으로 빠집니다.',
+      toggle: { key: 'cfBlockSubs', type: 'switch', label: '사용' },
+      defs: [{ key: 'cfBlockSubUrls', type: 'code', rows: 3, label: '목록 주소', placeholder: 'https://www.spamhaus.org/drop/drop_v4.json', hint: '한 줄에 하나, https:// 주소 (10개까지). 한 줄에 IP·대역 하나인 텍스트와 Spamhaus JSON을 읽습니다.' }],
+      extra: blocklistCardExtra() },
     { title: '위협 차단', icon: 'shield', desc: '차단 IP · 스캐너 · AI 크롤러 · 공격 경로를 규칙 하나로 묶어 막습니다 (Free 플랜 규칙 수 절약).',
       toggle: { key: 'cfThreatRule', type: 'switch', label: '사용' },
       defs: [

@@ -225,7 +225,8 @@ type permRoute struct {
 }
 
 var permRoutes = []permRoute{
-	{regexp.MustCompile(`^/api/auth/`), false, ""}, // own account
+	{regexp.MustCompile(`^/api/auth/`), false, ""},  // own account
+	{regexp.MustCompile(`^/api/tokens`), false, ""}, // own tokens (permissions checked in apitoken.go)
 	{regexp.MustCompile(`^/api/accounts`), false, "accounts"},
 	{regexp.MustCompile(`^/api/roles`), false, "accounts"},
 	{regexp.MustCompile(`^/api/logs/export$`), false, "logs"},
@@ -233,6 +234,7 @@ var permRoutes = []permRoute{
 	{regexp.MustCompile(`^/api/(apply|import)$`), true, "apply"},
 	{regexp.MustCompile(`^/api/system/update$`), true, "apply"},
 	{regexp.MustCompile(`^/api/cfwaf/(apply|adopt)$`), true, "apply"},
+	{regexp.MustCompile(`^/api/cfwaf/blocklist/refresh$`), true, "apply"},
 	{regexp.MustCompile(`^/api/dns/records`), true, "apply"},
 	{regexp.MustCompile(`^/api/ddns/run$`), true, "apply"},
 	{regexp.MustCompile(`^/api/crowdsec/sync$`), true, "apply"},
@@ -240,10 +242,12 @@ var permRoutes = []permRoute{
 	{regexp.MustCompile(`^/api/crowdsec/machine$`), true, "system"},
 	{regexp.MustCompile(`^/api/authelia/(restarted|restore)$`), true, "apply"},
 	{regexp.MustCompile(`^/api/stacks/`), true, "system"},
+	{regexp.MustCompile(`^/api/notify`), true, "system"},
 	{regexp.MustCompile(`^/api/dev/fault$`), true, "apply"},
 	{regexp.MustCompile(`^/api/crowdsec/decisions`), true, "security"},
 	{regexp.MustCompile(`^/api/waf/test$`), true, "security"},
 	{regexp.MustCompile(`^/api/config/export$`), false, "config"},
+	{regexp.MustCompile(`^/api/config/backups`), false, "config"},
 	{regexp.MustCompile(`^/api/users`), true, "authelia_users"},
 	{regexp.MustCompile(`^/api/(updates/check|dash/data|validate)$`), true, ""}, // reads that use POST
 }
@@ -384,6 +388,9 @@ func viaText(r *http.Request) string {
 
 func (a *Auth) actor(r *http.Request) string {
 	if s := sessionOf(r.Context()); s != nil && s.User != "" {
+		if s.TokenName != "" {
+			return s.User + " · 토큰 " + s.TokenName + " (" + viaText(r) + ")"
+		}
 		return s.User + " (" + viaText(r) + ")"
 	}
 	return "- (" + viaText(r) + ")"

@@ -537,8 +537,10 @@ def sec_today(S):
     code, d = a.do("POST", "/api/dash/data", {"widgets": ws + [{"id": "h", "type": "health"}], "from": now - 3600_000, "to": now})
     hist = json.dumps(d, ensure_ascii=False)
     check("INT-DAY-4 과거 From~To 1시간 → DB 조회, 실시간 전용 위젯은 liveOnly", code == 200 and "liveOnly" in hist, hist[:200])
-    code, _ = a.do("POST", "/api/dash/data", {"widgets": ws, "from": now - 25 * 3600_000, "to": now})
-    check("INT-DAY-5 과거 창 25시간 → 400 (최대 1일)", code == 400, f"HTTP {code}")
+    # the past window goes up to 31 days since the 0.1.21 time picker (dashMaxWindow)
+    c25, _ = a.do("POST", "/api/dash/data", {"widgets": ws, "from": now - 25 * 3600_000, "to": now})
+    c32, _ = a.do("POST", "/api/dash/data", {"widgets": ws, "from": now - 32 * 86400_000, "to": now})
+    check("INT-DAY-5 과거 창 25시간 → 200, 32일 → 400 (최대 31일)", c25 == 200 and c32 == 400, f"HTTP {c25} / {c32}")
     code, _ = a.do("POST", "/api/dash/data", {"widgets": ws, "from": now, "to": now - 3600_000})
     check("INT-DAY-6 끝이 시작보다 앞 → 400", code == 400, f"HTTP {code}")
     q = f"/api/dash/requests?from={now - 3600_000}&to={int(time.time() * 1000)}"

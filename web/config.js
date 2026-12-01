@@ -11,7 +11,9 @@ function configBackupStep() {
         h('li', null, h('b', null, '담기지 않는 것: '), '계정과 비밀번호·2단계 비밀·복구 코드, 프록시 비밀, 세션 — 복원해도 로그인 정보는 그대로입니다.'))),
     exportBlock(canCfg),
     h('hr', { class: 'sep' }),
-    importBlock(canCfg));
+    importBlock(canCfg),
+    h('hr', { class: 'sep' }),
+    backupScheduleBlock());
   return { id: 'config', title: '설정 백업·복원', desc: '길목 설정값 전체를 파일로 내보내고, 그 파일로 되돌립니다 (계정·비밀값 제외).', state: 'info', stateText: '', body };
 }
 

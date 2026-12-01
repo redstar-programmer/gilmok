@@ -225,6 +225,10 @@ func parseSite(b caddyBlock, st Settings) (*Service, []string) {
 		trim := strings.TrimSpace(raw)
 		code := stripComment(trim)
 		if depth == 0 {
+			if end := importSiteOpt(s, b.body, i, code, commentOf(trim)); end >= 0 {
+				skipUntil = end
+				continue
+			}
 			switch {
 			case code == "log {" && commentOf(trim) == "gilmok":
 				skipUntil = blockEnd(b.body, i) // generated: access log to a file (Caddy outside Docker)
@@ -347,6 +351,7 @@ func GenerateCaddyfile(d Data) string {
 		if s.WAF == WAFBlock || s.WAF == WAFDetect {
 			sb.WriteString("\timport " + wafSnippetFor(s) + "\n")
 		}
+		sb.WriteString(siteOptDirectives(s))
 		if e := strings.TrimRight(s.Extra, "\n "); e != "" {
 			for _, l := range strings.Split(e, "\n") {
 				if strings.TrimSpace(l) == "" {
@@ -356,9 +361,7 @@ func GenerateCaddyfile(d Data) string {
 				}
 			}
 		}
-		if u := strings.TrimSpace(s.Upstream); u != "" {
-			sb.WriteString("\treverse_proxy " + u + "\n")
-		}
+		sb.WriteString(proxyDirective(s))
 		sb.WriteString("}\n")
 	}
 	return sb.String()
@@ -403,8 +406,20 @@ func validateService(s *Service, all []*Service, st Settings) error {
 		s.Guard, s.WAFParanoia, s.WAFExclude = false, 0, nil
 		s.Upstream, s.Extra, s.MTLS, s.WAF = "", "", false, WAFOff
 		s.Authelia.Enabled = false
-	} else if s.Upstream == "" && strings.TrimSpace(s.Extra) == "" {
+	} else if s.Upstream == "" && strings.TrimSpace(s.Extra) == "" && strings.TrimSpace(s.RedirectTo) == "" && !s.Maintenance {
 		return fmt.Errorf("대상(upstream) 또는 추가 지시어 중 하나는 필요합니다")
+	}
+	if s.DNSOnly {
+		s.MoreUpstreams, s.LBPolicy, s.HealthURI, s.RedirectTo, s.Maintenance, s.SecHeaders, s.BasicAuth, s.AllowIPs = nil, "", "", "", false, false, nil, nil
+	}
+	var prev *Service
+	for _, o := range all {
+		if o.ID == s.ID {
+			prev = o
+		}
+	}
+	if err := checkSiteOpts(s, prev); err != nil {
+		return err
 	}
 	if strings.ContainsAny(s.Upstream, " \t\r\n{}#\"'`") {
 		return fmt.Errorf("대상(upstream)은 공백 없이 host:port 형식으로 입력하세요")

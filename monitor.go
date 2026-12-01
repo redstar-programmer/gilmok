@@ -617,6 +617,9 @@ func (a *App) logStreamLoop() {
 // Lines at or before last were already counted (a reconnect replays them). false = not ours.
 func (a *App) feedLogLine(line string, last int64) bool {
 	if r, ok := parseAccessLine(line); ok {
+		if a.canarySeen(r.URI) { // Gilmok's own log check (canary.go): not a real request
+			return true
+		}
 		a.fillCountry(&r)
 		if r.T > last {
 			a.mon.addReq(r)

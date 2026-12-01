@@ -144,11 +144,13 @@ func (a *App) crowdsecSyncOnce() {
 	defer a.csMu.Unlock()
 	d := a.store.Snapshot()
 	st := d.Settings
-	on := st.UseCrowdSec && st.UseCloudflare && st.CrowdSecEnabled && st.CrowdSecSync
+	csOn := st.UseCrowdSec && st.UseCloudflare && st.CrowdSecEnabled && st.CrowdSecSync && csKey() != ""
+	blkOn := st.UseCloudflare && st.CfBlockSubs // subscribed blocklists share the list (blocklist.go)
+	on := csOn || blkOn
 	a.cs.mu.Lock()
 	a.cs.status.Enabled = on
 	a.cs.mu.Unlock()
-	if !on || !a.cf.Configured() || csKey() == "" {
+	if !on || !a.cf.Configured() {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
@@ -159,12 +161,33 @@ func (a *App) crowdsecSyncOnce() {
 		a.cs.status.Error = err.Error()
 		a.cs.mu.Unlock()
 	}
-	ds, err := csDecisions(ctx, st)
-	if err != nil {
-		setErr(err)
-		return
+	var items []string
+	dropped := 0
+	if csOn {
+		ds, err := csDecisions(ctx, st)
+		if err != nil {
+			setErr(err)
+			return
+		}
+		items, dropped = banItemsN(ds)
 	}
-	items, dropped := banItemsN(ds)
+	if blkOn { // CrowdSec bans first, the subscriptions fill the rest of the list
+		have := map[string]bool{}
+		for _, x := range items {
+			have[x] = true
+		}
+		for _, x := range a.blocklistItems() {
+			if have[x] {
+				continue
+			}
+			if len(items) >= csListMax {
+				dropped++
+				continue
+			}
+			have[x] = true
+			items = append(items, x)
+		}
+	}
 	sum := sha256.Sum256([]byte(strings.Join(items, "\n")))
 	h := hex.EncodeToString(sum[:])
 	a.cs.mu.Lock()

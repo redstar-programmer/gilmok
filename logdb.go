@@ -82,12 +82,13 @@ type DiskState struct {
 }
 
 type LogDB struct {
-	path string
-	w    *sql.DB
-	r    *sql.DB
-	reqs chan ReqRec
-	mets chan []metricRow
-	evs  chan Event
+	onEvent func(Event) // notifications (notify.go); must not block
+	path    string
+	w       *sql.DB
+	r       *sql.DB
+	reqs    chan ReqRec
+	mets    chan []metricRow
+	evs     chan Event
 
 	level      atomic.Int32
 	floor      atomic.Bool // < 1 % free: write nothing
@@ -207,6 +208,9 @@ func (l *LogDB) Event(e Event) {
 	}
 	if e.Level == "" {
 		e.Level = "info"
+	}
+	if l != nil && l.onEvent != nil {
+		l.onEvent(e)
 	}
 	// mirror to the container log as well (docker logs gilmok)
 	log.Printf("[%s/%s] %s %s %s%s", e.Cat, e.Level, e.Action, e.Target, e.Msg, func() string {

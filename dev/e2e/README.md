@@ -12,9 +12,11 @@ python fresh_install.py      # 1부: 언어 → 관리자 → Caddy(네트워크
 python old_caddyfile.py      # 2부: 예전 Caddyfile → CA 없이 적용(mTLS 보류) → CA 넣고 적용 → mTLS 실제 확인
 # 또는 1부 다음에 기능 전체 통합 테스트(91건, 마지막에 초기화하므로 2부와는 따로)
 python integration.py
+# 0.1.27 기능(사이트 옵션·알림·적용 진단·토큰·백업·복구 명령) — integration.py 전에 (그건 마지막에 초기화)
+# python ops.py
 
 # 정리
-docker rm -f gm-e2e e2e-caddy e2e-authelia e2e-crowdsec
+docker rm -f gm-e2e e2e-caddy e2e-authelia e2e-crowdsec e2e-b1 e2e-b2 e2e-hook
 docker volume rm gm-e2e-data && docker network rm gm-e2e-net
 ```
 

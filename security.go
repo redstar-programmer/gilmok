@@ -51,7 +51,9 @@ type Session struct {
 	Via      string    `json:"via"` // direct | proxy
 	SSOUser  string    `json:"ssoUser,omitempty"`
 	User     string    `json:"user"` // Gilmok account
-	token    string
+	// TokenName: set when the request came with an API token (apitoken.go) — never stored
+	TokenName string `json:"tokenName,omitempty"`
+	token     string
 }
 
 type Auth struct {
@@ -340,11 +342,25 @@ func (a *Auth) newSession(w http.ResponseWriter, r *http.Request, fresh bool, us
 func (a *Auth) require(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s := a.session(r)
+		var tokPerms map[string]bool
+		if s == nil && r.Header.Get("Authorization") != "" {
+			if d := a.lockedFor("token|" + clientIP(r)); d > 0 {
+				fail(w, 429, fmt.Errorf("잘못된 토큰이 많아 잠시 막혔습니다 — %s 뒤에 다시 시도하세요", d.Round(time.Second)))
+				return
+			}
+			ts, p, err := a.tokenSession(r)
+			if err != nil {
+				fail(w, 401, err)
+				return
+			}
+			s, tokPerms = ts, p
+		}
 		if s == nil {
 			fail(w, 401, errors.New("로그인이 필요합니다"))
 			return
 		}
-		if r.Method != http.MethodGet && r.Header.Get("X-GM") != "1" {
+		// a token is not a browser: no cookie that a cross-site form could carry, so no X-GM
+		if s.TokenName == "" && r.Method != http.MethodGet && r.Header.Get("X-GM") != "1" {
 			fail(w, 403, errors.New("잘못된 요청"))
 			return
 		}
@@ -356,6 +372,13 @@ func (a *Auth) require(h http.Handler) http.Handler {
 				alive, gate, perms = true, gateOf(d, acct), d.permsOf(acct)
 			}
 		})
+		if s.TokenName != "" {
+			perms = tokPerms
+		}
+		if !alive && s.TokenName != "" {
+			fail(w, 401, errors.New("토큰 주인 계정이 사용 중지되었거나 삭제되었습니다"))
+			return
+		}
 		if !alive { // account deleted or disabled meanwhile
 			a.revokeUser(s.User, nil)
 			fail(w, 401, errors.New("계정이 사용 중지되었거나 삭제되었습니다 — 다시 로그인하세요"))
@@ -395,6 +418,9 @@ func (a *Auth) sensitive(h http.HandlerFunc) http.HandlerFunc {
 
 func (a *Auth) recentlyVerified(r *http.Request) bool {
 	s := sessionOf(r.Context())
+	if s != nil && s.TokenName != "" {
+		return false // API tokens never pass step-up
+	}
 	_, _, win := a.policy()
 	a.mu.Lock()
 	defer a.mu.Unlock()

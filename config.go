@@ -65,7 +65,7 @@ func (a *App) getConfigExport(w http.ResponseWriter, r *http.Request) {
 // the two in step.
 func settingsPerms(cur, in Settings) (need map[string]bool, stepUp bool) {
 	need = map[string]bool{}
-	internal := map[string]bool{"useInit": true, "useTsInit": true, "logInit": true, "secInit": true, "secV2": true, "wafV2": true}
+	internal := map[string]bool{"useInit": true, "useTsInit": true, "logInit": true, "secInit": true, "secV2": true, "wafV2": true, "backupInit": true}
 	for k := range diffStruct(cur, in) {
 		if internal[k] { // one-time migration markers, not something the user sets
 			continue

@@ -21,6 +21,12 @@ services:
       options: { max-size: "10m", max-file: "3" }
     ports:
       - "127.0.0.1:${GM_PORT:-8088}:8080"
+    # hardening: no privilege gain, only the capabilities Gilmok uses — writing / chmod-ing files in
+    # the mounted stack folders that belong to another user (DAC_OVERRIDE, FOWNER, CHOWN)
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     # Linux: lets Gilmok reach the host (Caddy admin API on the host, health checks of published
     # ports) the same way as on Docker Desktop
     extra_hosts:
