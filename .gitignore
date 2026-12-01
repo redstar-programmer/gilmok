@@ -14,3 +14,6 @@ metrics.json
 CLAUDE.md
 reference/
 __pycache__/
+
+# local screenshots (not part of the project)
+docs/screenshots/

@@ -170,13 +170,22 @@ Cloudflare 토큰에는 `Zone · Zone · Read`와 `Zone · DNS · Edit` 권한�
 
 ## 개발
 
+```
+app/          길목 본체 (Go 패키지 하나) — 소스 · 테스트(*_test.go) · web/(화면, 실행 파일에 내장) · testdata/
+deploy/       설치용 compose · install.ps1 · Caddy/CrowdSec 설정
+dev/          테스트 스택(docker compose) · e2e/(실제 Docker 통합 테스트)
+docs/         설계 · 테스트 시나리오 · 릴리스 노트
+tools/i18n/   화면 문구 목록(ko.json) 만들기
+```
+
 ```bash
+go build -o gilmok ./app                                  # 실행 파일
 go test ./...                                             # 단위·시나리오·침투 테스트
 bash dev/reset.sh                                         # 테스트 스택 데이터 만들기
 docker compose -f dev/docker-compose.yml up -d --build    # http://127.0.0.1:18088
 ```
 
-테스트 스택은 실제 Caddy(Coraza 포함), Authelia, CrowdSec 컨테이너를 다른 이름으로 띄우고, 외부로는 요청을 보내지 않습니다. 화면 문구를 바꿨다면 `go run ./tools/i18n`으로 원문 목록을 다시 만들고 영어 번역(`web/i18n/en.json`)을 채워 주세요. 테스트 목록은 [docs/TEST_SCENARIOS.md](docs/TEST_SCENARIOS.md)에 있습니다.
+테스트 스택은 실제 Caddy(Coraza 포함), Authelia, CrowdSec 컨테이너를 다른 이름으로 띄우고, 외부로는 요청을 보내지 않습니다. 화면 문구를 바꿨다면 `go run ./tools/i18n`으로 원문 목록을 다시 만들고 영어 번역(`app/web/i18n/en.json`)을 채워 주세요. 테스트 목록은 [docs/TEST_SCENARIOS.md](docs/TEST_SCENARIOS.md)에 있습니다.
 
 새 버전은 `v0.1.2` 같은 태그를 올리면 GitHub Actions가 테스트를 돌리고, Docker Hub 이미지와 릴리스를 만듭니다.
 

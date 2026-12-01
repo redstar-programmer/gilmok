@@ -22,4 +22,4 @@ jobs:
       - name: UI message catalog is up to date
         run: |
           go run ./tools/i18n
-          git diff --exit-code -- web/i18n/ko.json || (echo "::error::web/i18n/ko.json is stale — run: go run ./tools/i18n" && exit 1)
+          git diff --exit-code -- app/web/i18n/ko.json || (echo "::error::app/web/i18n/ko.json is stale — run: go run ./tools/i18n" && exit 1)

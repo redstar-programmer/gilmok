@@ -36,7 +36,7 @@ import (
 func main() {
 	missing := flag.String("missing", "", "print the ids this language does not translate yet")
 	sync := flag.Bool("sync", false, "remove translations whose id no longer exists")
-	root := flag.String("root", ".", "repository root")
+	root := flag.String("root", "app", "the Go package folder (holds web/)")
 	flag.Parse()
 
 	msgs := map[string]bool{}

@@ -170,13 +170,22 @@ The Cloudflare token needs `Zone · Zone · Read` and `Zone · DNS · Edit`. Add
 
 ## Development
 
+```
+app/          Gilmok itself (one Go package) — sources · tests (*_test.go) · web/ (UI, embedded) · testdata/
+deploy/       install compose files · install.ps1 · Caddy/CrowdSec config
+dev/          test stack (docker compose) · e2e/ (integration tests against real Docker)
+docs/         design · test scenarios · release notes
+tools/i18n/   builds the UI message catalog (ko.json)
+```
+
 ```bash
+go build -o gilmok ./app                                  # the binary
 go test ./...                                             # unit, scenario and penetration tests
 bash dev/reset.sh                                         # create test-stack data
 docker compose -f dev/docker-compose.yml up -d --build    # http://127.0.0.1:18088
 ```
 
-The test stack runs real Caddy (with Coraza), Authelia and CrowdSec containers under different names and sends nothing to the outside. If you change UI text, rebuild the message catalog with `go run ./tools/i18n` and fill in the English translation (`web/i18n/en.json`). The test list is in [docs/TEST_SCENARIOS.md](docs/TEST_SCENARIOS.md) (Korean).
+The test stack runs real Caddy (with Coraza), Authelia and CrowdSec containers under different names and sends nothing to the outside. If you change UI text, rebuild the message catalog with `go run ./tools/i18n` and fill in the English translation (`app/web/i18n/en.json`). The test list is in [docs/TEST_SCENARIOS.md](docs/TEST_SCENARIOS.md) (Korean).
 
 Pushing a tag like `v0.1.2` makes GitHub Actions run the tests and publish the Docker Hub image and the release.
 

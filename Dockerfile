@@ -7,16 +7,14 @@ FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY *.go ./
-COPY web ./web
-COPY testdata ./testdata
+COPY app ./app
 ARG RUN_TESTS=0
 RUN if [ "$RUN_TESTS" = "1" ]; then go vet ./... && go test ./...; fi
 ARG TARGETOS=linux
 ARG TARGETARCH
 ARG VERSION=""
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
-      -ldflags="-s -w${VERSION:+ -X main.version=$VERSION}" -o /out/gilmok .
+      -ldflags="-s -w${VERSION:+ -X main.version=$VERSION}" -o /out/gilmok ./app
 
 FROM alpine:3.22
 ARG VERSION=""

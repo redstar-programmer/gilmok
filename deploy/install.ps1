@@ -120,8 +120,7 @@ if ($useBuild) {
     Step "Copy source to $Target\src"
     if (-not (Test-Path "$Target\src")) { New-Item -ItemType Directory -Path "$Target\src" | Out-Null }
     Get-ChildItem "$Target\src" -Force | Remove-Item -Recurse -Force
-    $items = @("go.mod", "go.sum", "Dockerfile", ".dockerignore", "web", "testdata")
-    $items += (Get-ChildItem "$repo\*.go" | ForEach-Object { $_.Name })
+    $items = @("go.mod", "go.sum", "Dockerfile", ".dockerignore", "app")
     foreach ($i in $items) {
         if (Test-Path "$repo\$i") { Copy-Item "$repo\$i" "$Target\src\" -Recurse -Force }
     }
