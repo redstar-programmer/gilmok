@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -140,4 +141,43 @@ func TestAutheliaImport(t *testing.T) {
 func hasGroup(f *fullApp, name string) bool {
 	d := f.app.store.Snapshot()
 	return d.groupSet()[name]
+}
+
+// AIMP-T: a whole-file import whose {{ secret }} templates cannot resolve here is stopped at the
+// preview — with the reasons (filter off, missing secret file) — and nothing is written.
+func TestAutheliaImportTemplateProblems(t *testing.T) {
+	f, sf := newStack(t)
+	installFakeDocker(t, func(args []string, stdin []byte) (string, error) {
+		j := strings.Join(args, " ")
+		switch {
+		case strings.Contains(j, "config validate"):
+			return "Configuration parsed and loaded with errors:\n\t- yaml: invalid map key", fmt.Errorf("exit status 1")
+		case strings.Contains(j, ".Config.Env"):
+			return "PATH=/usr/bin\nTZ=UTC\n", nil
+		case strings.Contains(j, "test -r /other/jwt"):
+			return "", fmt.Errorf("exit status 1")
+		case strings.Contains(j, "test -r"):
+			return "", nil
+		}
+		return "", fmt.Errorf("unexpected docker call: %s", j)
+	})
+	c := f.admin(t)
+	before := read(t, sf.autheliaCfg)
+	b, _ := json.Marshal(map[string]any{"config": map[string]string{"name": "c.yml", "content": importedCfg}, "mode": "replace", "dry": true})
+	m := c.must(200, "POST", "/api/authelia/import", string(b))
+	if m["validateError"] == nil {
+		t.Fatalf("no validation in the preview: %v", m)
+	}
+	probs, _ := json.Marshal(m["problems"])
+	for _, want := range []string{"X_AUTHELIA_CONFIG_FILTERS=template", "/other/jwt"} {
+		if !strings.Contains(string(probs), want) {
+			t.Fatalf("problems miss %q: %s", want, probs)
+		}
+	}
+	if strings.Contains(string(probs), "/other/session") {
+		t.Fatalf("an existing secret file reported missing: %s", probs)
+	}
+	if read(t, sf.autheliaCfg) != before {
+		t.Fatal("preview wrote")
+	}
 }

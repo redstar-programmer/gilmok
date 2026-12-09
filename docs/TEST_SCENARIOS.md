@@ -976,5 +976,6 @@ go test -count=1 -run 'Groups|Bulk' ./...   # 일부
 | COPT-02 | API: 저장 전 Caddy로 Caddyfile 전체 검증 → 실패면 저장 안 함, 성공이면 「적용 대기」, 보기 전용 403 | ✅ `TestCaddyOptionsAPI` |
 | COPT-03 | 실제 dev Caddyfile에 22개 항목을 넣고 `caddy validate` 통과 | ✅ 수동(실제 컨테이너) |
 | AIMP-01 | Authelia 가져오기: 미리보기(설정 항목 차이·비밀값 숨김·접근 규칙으로 바뀌는 서비스)는 파일을 바꾸지 않음, 「설정 항목만」은 경로·템플릿·access_control 유지, 「파일 전체」는 access_control만 길목 것, 시작 실패면 되돌림 | ✅ `TestAutheliaImport` |
+| AIMP-03 | 미리보기도 실제 검증을 돌림 — 「파일 전체」에서 `{{ secret }}`이 이 컨테이너에서 안 풀리면 이유(템플릿 필터 꺼짐 `X_AUTHELIA_CONFIG_FILTERS`, 없는 비밀 파일만 — 있는 파일은 안 셈)와 원문을 돌려주고 쓰지 않음, UI는 「가져오기」 잠금 + 「설정 항목만」으로 바꿔 미리보기 | ✅ `TestAutheliaImportTemplateProblems` |
 | AIMP-02 | 사용자 가져오기: 합치기(같은 아이디 유지 / 덮어쓰기), 전부 바꾸기 미리보기의 삭제 목록, 새 그룹 등록, 서버 경로는 데이터 폴더·/proc 거부, 보기 전용 403 | ✅ `TestAutheliaImport` |
 | SRC-01 | 연결 단계 「길목이 설치한 것 / 기존 컨테이너」: `/api/stacks`의 관리형 설정값, `POST /api/stacks/{name}/use`(설치 안 했으면 404), 기존 컨테이너 Caddyfile 가져오기(마운트된 파일 / 컨테이너 안 `cat`), 서버 경로(데이터 폴더 거부), 잘못된 컨테이너 이름 400, 보기 전용 403 | ✅ `TestStackUseAndCaddyImportSources` |

@@ -24,8 +24,10 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 type authImportFile struct {
@@ -141,6 +143,49 @@ func templateRefs(text string) []string {
 			}
 			l = l[i+j+2:]
 		}
+	}
+	return out
+}
+
+var reSecretRef = regexp.MustCompile(`secret\s+"([^"]+)"`)
+
+// templateProblems: why the {{ … }} templates of an imported configuration.yml cannot resolve
+// in this Authelia container — the template filter is off, or a secret file it reads is missing.
+// Only definite answers count: an unreadable inspect or a container without `test` says nothing.
+func templateProblems(st Settings, refs []string) []string {
+	if len(refs) == 0 || !autheliaInDocker(st) || st.AutheliaCtr == "" {
+		return nil
+	}
+	var out []string
+	ctx, cancel := withTimeout(10 * time.Second)
+	defer cancel()
+	if env, err := docker(ctx, nil, nil, "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", st.AutheliaCtr); err == nil {
+		f := ""
+		for _, l := range strings.Split(env, "\n") {
+			if v, ok := strings.CutPrefix(strings.TrimSpace(l), "X_AUTHELIA_CONFIG_FILTERS="); ok {
+				f = v
+			}
+		}
+		if !strings.Contains(f, "template") {
+			out = append(out, fmt.Sprintf("이 Authelia 컨테이너(%s)는 템플릿 필터가 꺼져 있어 {{ … }}를 풀지 못합니다. 컨테이너에 환경변수 X_AUTHELIA_CONFIG_FILTERS=template 이 있어야 합니다.", st.AutheliaCtr))
+		}
+	}
+	var missing []string
+	seen := map[string]bool{}
+	for _, t := range refs {
+		for _, m := range reSecretRef.FindAllStringSubmatch(t, -1) {
+			p := m[1]
+			if seen[p] || !strings.HasPrefix(p, "/") {
+				continue
+			}
+			seen[p] = true
+			if _, err := ctrExec(st.AutheliaCtr, nil, "test", "-r", p); err != nil && strings.Contains(err.Error(), "exit status 1") {
+				missing = append(missing, p)
+			}
+		}
+	}
+	if len(missing) > 0 {
+		out = append(out, fmt.Sprintf("가져온 파일이 읽는 비밀 파일 %d개가 이 컨테이너에 없습니다: %s. 같은 경로에 파일을 두거나 「설정 항목만」으로 가져오세요.", len(missing), strings.Join(missing, ", ")))
 	}
 	return out
 }
@@ -328,7 +373,21 @@ func (a *App) postAutheliaImport(w http.ResponseWriter, r *http.Request) {
 		res["users"] = map[string]any{"name": name, "add": add, "update": upd, "same": same, "remove": del, "newGroups": newGroups, "mode": in.UsersMode}
 	}
 	res["notes"] = notes
+	// What blocks the import, found before anything is written: the preview runs the same
+	// validation as the import, so a file Authelia would refuse is never offered for import.
+	problems := []string{}
+	var refs []string
+	if in.Config != nil && in.Mode == "replace" {
+		refs = templateRefs(cfgNew)
+	}
 	if in.Dry {
+		if cfgNew != "" {
+			if err := validateAutheliaConfig(st, cfgNew); err != nil {
+				problems = append(problems, templateProblems(st, refs)...)
+				res["validateError"] = err.Error()
+			}
+		}
+		res["problems"] = problems
 		writeJSON(w, 200, res)
 		return
 	}
@@ -342,8 +401,10 @@ func (a *App) postAutheliaImport(w http.ResponseWriter, r *http.Request) {
 		log = append(log, lines...)
 		if err != nil {
 			ok, failErr = false, err
+			problems = append(problems, templateProblems(st, refs)...)
 		}
 	}
+	res["problems"] = problems
 	if ok && usersNew != nil {
 		if len(newGroups) > 0 {
 			_ = a.store.Update(func(x *Data) error {

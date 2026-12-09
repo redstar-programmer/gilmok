@@ -332,6 +332,7 @@ function openAutheliaImport(onDone) {
       wrap.append(h('label', null, r, h('span', null, l)));
     }
     wrap.get = () => (wrap.querySelector('input:checked') || {}).value;
+    wrap.set = (v) => { const r = wrap.querySelector(`input[value="${v}"]`); if (r) { r.checked = true; changed(); } };
     return wrap;
   };
   const mode = radio(uid('aim'), [['options', '설정 항목만 (권장)'], ['replace', '파일 전체 바꾸기']], 'options');
@@ -358,8 +359,26 @@ function openAutheliaImport(onDone) {
     return b;
   };
   const list = (label, arr, cls) => (arr && arr.length ? h('div', null, h('b', null, `${label} ${arr.length}`), ' ', h('span', { class: `small ${cls || ''}` }, arr.join(', '))) : null);
+  // what stops the import: Gilmok's reasons first, Authelia's own output folded under them
+  const blocked = (r) => {
+    const probs = r.problems || [];
+    const raw = r.validateError || ''; // after a failed import the same output is in the progress log
+    if (!probs.length && !raw && r.ok !== false) return null;
+    const box = h('div', { class: 'stack' },
+      h('b', null, r.dry ? '이대로는 가져올 수 없습니다 — Authelia 검증에서 막힙니다' : '가져오지 못해 이전 파일로 되돌렸습니다'),
+      probs.length ? h('ul', { class: 'small' }, probs.map((p) => h('li', null, p))) : null);
+    if (mode.get() === 'replace' && slots.config.file) {
+      const sw = h('button', { type: 'button', class: 'btn sm' }, '「설정 항목만」으로 바꿔 미리보기');
+      sw.addEventListener('click', () => { mode.set('options'); previewBtn.click(); });
+      box.append(h('p', { class: 'small' }, '「설정 항목만」은 가져온 파일의 비밀값·경로 대신 이 컨테이너의 것을 그대로 씁니다.'), h('div', null, sw));
+    }
+    if (raw) box.append(h('details', null, h('summary', { class: 'small' }, 'Authelia 오류 원문'), h('pre', { class: 'log mono small' }, raw)));
+    return callout('danger', box);
+  };
   const show = (r) => {
     const kids = [];
+    const b = blocked(r);
+    if (b) kids.push(b);
     if (r.config) {
       const c = r.config;
       const rowsC = (c.changes || []).map((x) => h('tr', null, h('td', { class: 'mono small' }, x.path),
@@ -388,9 +407,9 @@ function openAutheliaImport(onDone) {
     if (!b.config && !b.users) { err.textContent = '가져올 파일을 고르세요'; err.hidden = false; return; }
     try {
       const r = await api('POST', '/api/authelia/import', { ...b, dry: true });
-      show(r);
-      previewed = true;
-      go.disabled = false;
+      show({ ...r, dry: true });
+      previewed = !r.validateError;
+      go.disabled = !previewed;
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
   }));
   go.addEventListener('click', () => busy(go, async () => {
@@ -401,7 +420,7 @@ function openAutheliaImport(onDone) {
     try { r = await api('POST', '/api/authelia/import', b); } catch (ex) { err.textContent = ex.message; err.hidden = false; return; }
     show(r);
     go.disabled = true;
-    if (!r.ok) { err.textContent = r.error || '가져오지 못했습니다 — 이전 파일로 되돌렸습니다'; err.hidden = false; return; }
+    if (!r.ok) return; // the reasons and Authelia's output are in the preview area
     toast('Authelia 설정을 가져왔습니다');
     if (typeof refreshState === 'function') await refreshState();
     if (onDone) onDone();
