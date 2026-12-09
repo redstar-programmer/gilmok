@@ -180,7 +180,7 @@ services:
       AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /secrets/jwt
       AUTHELIA_SESSION_SECRET_FILE: /secrets/session
       AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /secrets/storage
-    volumes:
+` + migratedEnvFile(dir) + `    volumes:
       - ` + yq(host+"/config:/config") + `
       - ` + yq(host+"/secrets:/secrets:ro") + `
       - ` + yq(host+"/data:/data") + `
@@ -193,6 +193,15 @@ networks:
     external: true
 `
 	return os.WriteFile(filepath.Join(dir, "compose.yml"), []byte(compose), 0o644)
+}
+
+// migratedEnvFile: the env_file line when an existing Authelia was moved in (stack_migrate.go) —
+// its other AUTHELIA_* variables; the standard secret variables above still win.
+func migratedEnvFile(dir string) string {
+	if _, err := os.Stat(filepath.Join(dir, "migrated.env")); err != nil {
+		return ""
+	}
+	return "    env_file: [migrated.env]\n"
 }
 
 func verifyAutheliaStack(a *App, ctr string) error {

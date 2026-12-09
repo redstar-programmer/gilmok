@@ -27,7 +27,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-var version = "0.2.2"
+var version = "0.2.3"
 
 func main() {
 	if runCLI(os.Args) { // gilmok reset-password … (recovery.go)
@@ -181,6 +181,7 @@ func (app *App) handler() http.Handler {
 	api.HandleFunc("GET /api/stacks/{name}/logs", app.getStackLogs)
 	api.HandleFunc("POST /api/stacks/caddy/mtls", S(app.postCaddyMTLS))
 	api.HandleFunc("POST /api/stacks/{name}/use", S(app.postStackUse))
+	api.HandleFunc("POST /api/stacks/authelia/migrate", S(app.postAutheliaMigrate))
 	api.HandleFunc("POST /api/stacks/{name}/{action}", S(app.postStackAction))
 	api.HandleFunc("POST /api/crowdsec/bouncer", S(app.postCSBouncer))
 	api.HandleFunc("POST /api/crowdsec/machine", S(app.postCSMachine))

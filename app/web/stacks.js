@@ -151,7 +151,7 @@ function openCaddyCA(onDone) {
   }));
 }
 
-const stackActionLabel = (a) => ({ install: '설치', start: '시작', stop: '정지', restart: '재시작', remove: '제거', compose: 'compose 적용' }[a] || a);
+const stackActionLabel = (a) => ({ install: '설치', start: '시작', stop: '정지', restart: '재시작', remove: '제거', compose: 'compose 적용', migrate: '기존 Authelia 옮기기' }[a] || a);
 
 /** the managed-stack card for one component */
 function stackCard(name, onChanged) {
@@ -224,6 +224,11 @@ function stackCard(name, onChanged) {
             b.addEventListener('click', () => openAutheliaFileEditor(which, () => draw()));
             return b;
           }) : []),
+          name === 'authelia' ? (() => {
+            const b = h('button', { type: 'button', class: 'btn sm', disabled: !canSys || running || !can('authelia_users'), title: '쓰던 Authelia 컨테이너의 설정·사용자·비밀값·DB를 이 컨테이너로 옮깁니다' }, '기존 Authelia 옮겨 오기…');
+            b.addEventListener('click', () => openAutheliaMigrate(() => { onChanged && onChanged(); draw(); }));
+            return b;
+          })() : null,
           btn('제거…', 'remove', 'danger'))),
       job ? h('details', { class: 'stack-last', open: running || job.state === 'fail' }, h('summary', null, `마지막 작업: ${stackActionLabel(job.action)} (${job.state === 'ok' ? '완료' : job.state === 'fail' ? '실패' : '진행 중'})`), log) : null);
     if (running) log.start();
@@ -549,6 +554,79 @@ function uptimeText(t) {
   if (hh) return `${hh}h ${m}m`;
   if (m) return `${m}m`;
   return `${s}s`;
+}
+
+/**
+ * Move an existing Authelia container into the one Gilmok installed — configuration, users, every
+ * secret it read (*_FILE, {{ secret }}), the DB (2FA registrations) and its AUTHELIA_* variables.
+ * Preview first (names and sizes only), then a job that restores the managed stack on failure.
+ */
+function openAutheliaMigrate(onDone) {
+  const sel = h('select', { 'aria-label': '기존 Authelia 컨테이너' }, h('option', { value: '' }, '불러오는 중…'));
+  const rules = h('input', { type: 'checkbox', checked: true });
+  const preview = h('div', { class: 'stack' });
+  const err = h('p', { class: 'form-error', role: 'alert', hidden: true });
+  const previewBtn = h('button', { type: 'button', class: 'btn' }, '미리보기');
+  const go = h('button', { type: 'button', class: 'btn primary', disabled: true }, '옮기기');
+  const close = h('button', { type: 'button', class: 'btn ghost' }, '닫기');
+  const reset = () => { go.disabled = true; preview.replaceChildren(); err.hidden = true; };
+  sel.addEventListener('change', reset);
+  rules.addEventListener('change', reset);
+  (async () => {
+    try {
+      const [r, st] = await Promise.all([api('GET', '/api/docker/containers'), loadStacks().catch(() => ({}))]);
+      const mine = st.stacks && st.stacks.authelia && st.stacks.authelia.record ? st.stacks.authelia.record.container : '';
+      const list = (r.containers || []).filter((c) => /authelia/i.test(c.image) && c.name !== mine);
+      sel.replaceChildren(h('option', { value: '' }, list.length ? `Authelia 컨테이너 ${list.length}개 중 선택…` : '옮겨 올 다른 Authelia 컨테이너가 없습니다'),
+        ...list.map((c) => h('option', { value: c.name }, `${c.state === 'running' ? '●' : '○'} ${c.name} — ${c.image}`)));
+      if (list.length === 1) { sel.value = list[0].name; }
+    } catch (ex) { sel.replaceChildren(h('option', { value: '' }, `목록을 읽지 못함: ${ex.message}`)); }
+  })();
+  const KIND = { config: '설정', users: '사용자', secret: '비밀값', db: 'DB', env: '환경변수' };
+  const size = (n) => (n >= 1024 ? `${(n / 1024).toFixed(n >= 10240 ? 0 : 1)} KB` : n ? `${n} B` : '');
+  const show = (p) => {
+    const rows = (p.items || []).map((it) => h('tr', null, h('td', null, h('span', { class: 'badge' }, KIND[it.kind] || it.kind)),
+      h('td', { class: 'mono small' }, it.from), h('td', { class: 'mono small' }, it.to), h('td', { class: 'small muted' }, [size(it.size), it.note].filter(Boolean).join(' · '))));
+    preview.replaceChildren(
+      h('div', { class: 'table-wrap' }, h('table', null, h('thead', null, h('tr', null, h('th', null, '종류'), h('th', null, `기존 (${p.container})`), h('th', null, '새 컨테이너'), h('th', null, ''))), h('tbody', null, rows))),
+      h('p', { class: 'small muted' }, '비밀값은 이름과 크기만 보여 줍니다. 값은 화면·기록에 나오지 않습니다.'),
+      ...(p.groups || []).length ? [callout('', `새 그룹 ${p.groups.length}개를 길목 그룹 목록에 등록합니다: ${p.groups.join(', ')}`)] : [],
+      ...(p.services || []).length ? [callout('', `기존 컨테이너를 가리키던 곳 ${p.services.length}곳을 새 Authelia로 바꿉니다: ${p.services.join(', ')} (적용 대기)`)] : [],
+      ...(p.rules || []).length ? [callout('', `기존 접근 규칙으로 서비스 ${p.rules.length}개의 정책·그룹이 바뀝니다: ${p.rules.join(', ')} (적용 대기)`)] : [],
+      ...(p.warnings || []).map((w) => callout('warn', w)));
+  };
+  previewBtn.addEventListener('click', () => busy(previewBtn, async () => {
+    reset();
+    if (!sel.value) { err.textContent = '옮겨 올 컨테이너를 고르세요'; err.hidden = false; return; }
+    try {
+      show(await api('POST', '/api/stacks/authelia/migrate', { container: sel.value, rules: rules.checked, dry: true }));
+      go.disabled = false;
+    } catch (ex) { err.textContent = ex.message; err.hidden = false; }
+  }));
+  go.addEventListener('click', () => busy(go, async () => {
+    const ok = await confirmDialog({ title: 'Authelia 옮기기', okText: '옮기기', message: `길목이 설치한 Authelia의 설정·사용자·비밀값·DB를 ${sel.value} 의 것으로 바꾸고 다시 시작합니다.\n시작하지 못하면 지금 상태로 되돌립니다. ${sel.value} 컨테이너는 건드리지 않습니다.` });
+    if (!ok) return;
+    try { await api('POST', '/api/stacks/authelia/migrate', { container: sel.value, rules: rules.checked }); } catch (ex) { err.textContent = ex.message; err.hidden = false; return; }
+    go.disabled = true; previewBtn.disabled = true; sel.disabled = true; rules.disabled = true;
+    stackEvent('authelia');
+    const log = stackJobLog('authelia', async (j) => {
+      close.className = 'btn primary';
+      if (typeof refreshState === 'function') await refreshState();
+      stackEvent('authelia');
+      if (j && j.state === 'ok') toast('기존 Authelia를 옮겼습니다');
+      if (onDone) onDone(j);
+    });
+    preview.replaceChildren(log);
+    log.start();
+  }));
+  const content = h('div', { class: 'stack' },
+    h('p', { class: 'small' }, '이미 쓰던 Authelia 컨테이너를 길목이 설치한 Authelia로 통째로 옮깁니다. 설정 파일·사용자·비밀값(secrets 폴더, *_FILE 환경변수, {{ secret }} 템플릿)·DB(2단계 인증 등록)·환경변수를 기존 컨테이너에서 직접 읽어 오므로 따로 파일을 고를 필요가 없습니다.'),
+    h('section', { class: 'aopt-card' }, h('div', { class: 'aopt-rows' },
+      h('div', { class: 'aopt-row' }, h('div', { class: 'aopt-lbl' }, h('b', null, '기존 Authelia 컨테이너'), h('small', null, '실행 중이 아니어도 됩니다')), h('div', { class: 'aopt-ctl' }, sel)),
+      h('div', { class: 'aopt-row' }, h('div', { class: 'aopt-lbl' }, h('b', null, '접근 규칙도 옮기기'), h('small', null, '기존 access_control 규칙으로, 로그인 관문이 켜진 서비스의 정책(1·2단계)과 허용 그룹을 맞춥니다')), h('div', { class: 'aopt-ctl' }, h('label', { class: 'switch mini' }, rules))))),
+    err, preview);
+  const d = openDialog({ title: '기존 Authelia 옮겨 오기', size: 'wide', body: content, footer: [h('span', { class: 'grow' }), close, previewBtn, go] });
+  close.addEventListener('click', () => d.close());
 }
 
 /** watch one stack job in a dialog until it ends (dashboard actions) */

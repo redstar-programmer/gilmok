@@ -297,6 +297,20 @@ function autheliaOptionsPanel(onState) {
  * 「Authelia 설정 가져오기」 — like 「Caddyfile 가져오기」: a configuration.yml and / or users_database.yml
  * from this server (a path Gilmok can read) or from your PC, previewed first (POST /api/authelia/import, dry).
  */
+// managed Authelia + another Authelia container: moving it whole beats picking files one by one
+function migrateHint() {
+  const box = h('div');
+  loadStacks().then((st) => {
+    const rec = st.stacks && st.stacks.authelia && st.stacks.authelia.record;
+    if (!rec || typeof openAutheliaMigrate !== 'function') return;
+    const b = h('button', { type: 'button', class: 'btn sm', disabled: !can('system') || !can('authelia_users') }, '기존 Authelia 옮겨 오기…');
+    b.addEventListener('click', () => openAutheliaMigrate());
+    fill(box, callout('', h('div', { class: 'stack tight' },
+      h('span', { class: 'small' }, '쓰던 Authelia 컨테이너를 통째로 옮기려면 이쪽이 낫습니다 — secrets 폴더·비밀번호 환경변수·DB(2단계 인증 등록)까지 컨테이너에서 직접 읽어 옵니다.'), h('div', null, b))));
+  }).catch(() => {});
+  return box;
+}
+
 function openAutheliaImport(onDone) {
   const slots = {};
   const slot = (key, label, perm) => {
@@ -446,6 +460,7 @@ function openAutheliaImport(onDone) {
   }));
   const content = h('div', { class: 'stack' },
     h('p', { class: 'small' }, '다른 Authelia에서 쓰던 파일을 가져옵니다. 미리보기로 바뀌는 내용을 확인한 뒤 가져오고, Authelia가 새 설정으로 시작하지 못하면 이전 파일로 되돌립니다.'),
+    migrateHint(),
     h('section', { class: 'aopt-card' }, h('div', { class: 'aopt-rows' },
       slot('config', 'configuration.yml', 'system'),
       h('div', { class: 'aopt-row' }, h('div', { class: 'aopt-lbl' }, h('b', null, '가져오는 범위'),

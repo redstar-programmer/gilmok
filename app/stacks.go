@@ -164,7 +164,7 @@ func (a *App) startStackJob(r *http.Request, name, action string, fn func(log fu
 	return m.snapshot(j), nil
 }
 
-var stackActionText = map[string]string{"install": "설치", "start": "시작", "stop": "정지", "restart": "재시작", "remove": "제거", "token": "토큰 반영", "compose": "compose 적용"}
+var stackActionText = map[string]string{"install": "설치", "start": "시작", "stop": "정지", "restart": "재시작", "remove": "제거", "token": "토큰 반영", "compose": "compose 적용", "migrate": "이전"}
 
 // ---------------------------------------------------------------- paths, network, compose
 
@@ -705,7 +705,7 @@ func (a *App) postStackPreflight(w http.ResponseWriter, r *http.Request) {
 func (a *App) postStackAction(w http.ResponseWriter, r *http.Request) {
 	name, action := r.PathValue("name"), r.PathValue("action")
 	k := stackKinds[name]
-	if k == nil || stackActionText[action] == "" || action == "token" || action == "compose" {
+	if k == nil || stackActionText[action] == "" || action == "token" || action == "compose" || action == "migrate" {
 		fail(w, 404, errors.New("알 수 없는 구성요소 또는 동작"))
 		return
 	}
