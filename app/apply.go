@@ -222,7 +222,18 @@ func restartAuthelia(st Settings) error {
 	if t, ok := ctrStartedAt(st.AutheliaCtr); ok {
 		since = t
 	}
-	return waitHealthy(st.AutheliaCtr, since, "Startup complete", 40*time.Second)
+	return withStartHint(waitHealthy(st.AutheliaCtr, since, "Startup complete", 40*time.Second))
+}
+
+// withStartHint puts the likely cause in front of Authelia's own lines.
+func withStartHint(err error) error {
+	if err == nil {
+		return nil
+	}
+	if h := autheliaStartHint(err.Error()); h != "" {
+		return fmt.Errorf("%s\n%v", h, err)
+	}
+	return err
 }
 
 // Fault injection (dev/test only, GM_DEV_FAULTS=1): a one-shot fault makes the next

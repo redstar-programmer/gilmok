@@ -200,7 +200,7 @@ func verifyAutheliaStack(a *App, ctr string) error {
 	if t, ok := ctrStartedAt(ctr); ok {
 		since = t
 	}
-	if err := waitHealthy(ctr, since, "Startup complete", 60*time.Second); err != nil {
+	if err := withStartHint(waitHealthy(ctr, since, "Startup complete", 60*time.Second)); err != nil {
 		return fmt.Errorf("Authelia가 시작되지 않았습니다: %v", err)
 	}
 	return nil

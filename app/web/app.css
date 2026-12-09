@@ -1547,6 +1547,7 @@ html:not([lang="ko"]) .brand-en { display: none; }
 .aopt-ctl { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
 .aopt-ctl > input:not([type=checkbox]), .aopt-ctl > select { flex: 1; min-width: 0; }
 .aopt-ctl .segmented { flex-wrap: nowrap; }
+.aopt-ctl.col { flex-direction: column; align-items: stretch; }
 .aopt-reset { padding: 0 7px; }
 .aopt-note { margin: 6px 0 4px; }
 .aopt-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--surf); box-shadow: var(--shadow); }

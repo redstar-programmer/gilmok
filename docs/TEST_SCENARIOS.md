@@ -977,5 +977,7 @@ go test -count=1 -run 'Groups|Bulk' ./...   # 일부
 | COPT-03 | 실제 dev Caddyfile에 22개 항목을 넣고 `caddy validate` 통과 | ✅ 수동(실제 컨테이너) |
 | AIMP-01 | Authelia 가져오기: 미리보기(설정 항목 차이·비밀값 숨김·접근 규칙으로 바뀌는 서비스)는 파일을 바꾸지 않음, 「설정 항목만」은 경로·템플릿·access_control 유지, 「파일 전체」는 access_control만 길목 것, 시작 실패면 되돌림 | ✅ `TestAutheliaImport` |
 | AIMP-03 | 미리보기도 실제 검증을 돌림 — 「파일 전체」에서 `{{ secret }}`이 이 컨테이너에서 안 풀리면 이유(템플릿 필터 꺼짐 `X_AUTHELIA_CONFIG_FILTERS`, 없는 비밀 파일만 — 있는 파일은 안 셈)와 원문을 돌려주고 쓰지 않음, UI는 「가져오기」 잠금 + 「설정 항목만」으로 바꿔 미리보기 | ✅ `TestAutheliaImportTemplateProblems` |
+| AIMP-04 | 가져온 smtp 알림에 사용자는 있는데 비밀번호가 파일·컨테이너 환경변수(`AUTHELIA_NOTIFIER_SMTP_PASSWORD(_FILE)`) 어디에도 없으면 미리보기 `smtpPassword` 표시·가져오기 400(파일 불변), 비밀번호를 주면 반영(응답에 값 없음), 「지금 알림 설정 유지」면 notifier.* 전부 건너뜀 | ✅ `TestAutheliaImportSMTPPassword` |
+| AIMP-05 | Authelia 시작 실패 보고는 꼬리 줄이 아니라 error/fatal 줄(재시작 정책으로 다시 뜬 다음 실행의 trace가 섞이지 않게) + 원인 안내(SMTP·NTP·저장소·사용자 파일) | ✅ `TestFailureLinesAndHint` |
 | AIMP-02 | 사용자 가져오기: 합치기(같은 아이디 유지 / 덮어쓰기), 전부 바꾸기 미리보기의 삭제 목록, 새 그룹 등록, 서버 경로는 데이터 폴더·/proc 거부, 보기 전용 403 | ✅ `TestAutheliaImport` |
 | SRC-01 | 연결 단계 「길목이 설치한 것 / 기존 컨테이너」: `/api/stacks`의 관리형 설정값, `POST /api/stacks/{name}/use`(설치 안 했으면 404), 기존 컨테이너 Caddyfile 가져오기(마운트된 파일 / 컨테이너 안 `cat`), 서버 경로(데이터 폴더 거부), 잘못된 컨테이너 이름 400, 보기 전용 403 | ✅ `TestStackUseAndCaddyImportSources` |

@@ -44,6 +44,10 @@ type authImportReq struct {
 	Overwrite bool            `json:"overwrite"`
 	Rules     bool            `json:"rules"`
 	Dry       bool            `json:"dry"`
+	// The imported smtp notifier often had its password in the old container's environment
+	// (AUTHELIA_NOTIFIER_SMTP_PASSWORD_FILE): give it here, or keep the current notifier.
+	SMTPPassword string `json:"smtpPassword"`
+	KeepNotifier bool   `json:"keepNotifier"`
 }
 
 type optChange struct {
@@ -147,6 +151,37 @@ func templateRefs(text string) []string {
 	return out
 }
 
+// smtpNeedsPassword: the smtp notifier logs in (a username) but neither the file nor this
+// container's environment holds the password — Authelia's startup check would then fail
+// against the mail server and the import would be rolled back.
+func smtpNeedsPassword(st Settings, text string) bool {
+	if !yamlHas(text, "notifier.smtp") {
+		return false
+	}
+	if u, _ := yamlGet(text, "notifier.smtp.username"); strings.Trim(u, `'" `) == "" {
+		return false
+	}
+	if p, ok := yamlGet(text, "notifier.smtp.password"); ok && strings.Trim(p, `'" `) != "" {
+		return false
+	}
+	if !autheliaInDocker(st) || st.AutheliaCtr == "" {
+		return false // the environment is unknown: say nothing rather than block
+	}
+	ctx, cancel := withTimeout(10 * time.Second)
+	defer cancel()
+	env, err := docker(ctx, nil, nil, "inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", st.AutheliaCtr)
+	if err != nil {
+		return false
+	}
+	for _, l := range strings.Split(env, "\n") {
+		l = strings.TrimSpace(l)
+		if strings.HasPrefix(l, "AUTHELIA_NOTIFIER_SMTP_PASSWORD_FILE=") || strings.HasPrefix(l, "AUTHELIA_NOTIFIER_SMTP_PASSWORD=") {
+			return false
+		}
+	}
+	return true
+}
+
 var reSecretRef = regexp.MustCompile(`secret\s+"([^"]+)"`)
 
 // templateProblems: why the {{ … }} templates of an imported configuration.yml cannot resolve
@@ -246,6 +281,21 @@ func (a *App) postAutheliaImport(w http.ResponseWriter, r *http.Request) {
 		switch in.Mode {
 		case "options":
 			set, notifier, changes, skipped := importOptions(string(cfgCur), imp)
+			if in.KeepNotifier {
+				for k := range set {
+					if strings.HasPrefix(k, "notifier.") {
+						delete(set, k)
+					}
+				}
+				notifier = ""
+				kept := changes[:0]
+				for _, ch := range changes {
+					if ch.Path != "notifier" && !strings.HasPrefix(ch.Path, "notifier.") {
+						kept = append(kept, ch)
+					}
+				}
+				changes = kept
+			}
 			if len(set) > 0 || notifier != "" {
 				if cfgNew, _, err = applyAutheliaOptions(string(cfgCur), set, nil, notifier, st.AutheliaCtrDir); err != nil {
 					fail(w, 400, fmt.Errorf("가져온 값으로 설정을 만들지 못했습니다: %v", err))
@@ -269,8 +319,21 @@ func (a *App) postAutheliaImport(w http.ResponseWriter, r *http.Request) {
 				notes = append(notes, fmt.Sprintf("템플릿 %d개는 이 Authelia 컨테이너 안에서 풀려야 합니다 (파일·환경변수가 없으면 검증에서 막히고 적용되지 않습니다)", len(refs)))
 			}
 		}
+		if in.SMTPPassword != "" && cfgNew != "" && yamlHas(cfgNew, "notifier.smtp") {
+			if cfgNew, _, err = applyAutheliaOptions(cfgNew, map[string]string{"notifier.smtp.password": in.SMTPPassword}, nil, "", st.AutheliaCtrDir); err != nil {
+				fail(w, 400, err)
+				return
+			}
+		}
 		if cfgNew == string(cfgCur) {
 			cfgNew = ""
+		}
+		if cfgNew != "" && smtpNeedsPassword(st, cfgNew) {
+			info["smtpPassword"] = true
+			if !in.Dry {
+				fail(w, 400, errors.New("가져온 메일(SMTP) 설정에 비밀번호가 없습니다 — 비밀번호를 넣거나 「지금 알림 설정 유지」를 고르세요"))
+				return
+			}
 		}
 		info["unchanged"] = cfgNew == ""
 		res["config"] = info

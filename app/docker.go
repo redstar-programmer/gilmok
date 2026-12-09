@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -163,10 +164,47 @@ func waitHealthy(ctr string, since time.Time, okMarker string, timeout time.Dura
 			return nil
 		}
 		if bad >= 0 {
-			return fmt.Errorf("시작 실패:\n%s", lastLines(out, 8))
+			return fmt.Errorf("시작 실패:\n%s", failureLines(out, 8))
 		}
 	}
 	return fmt.Errorf("%s 이(가) %s 안에 정상 시작 로그를 남기지 않았습니다", ctr, timeout)
+}
+
+// reLogNoise: logrus fields that only matter to Authelia's developers (Go stack, source line).
+var reLogNoise = regexp.MustCompile(` (?:stack|caller)="(?:[^"\\]|\\.)*"`)
+
+// failureLines: the error / fatal lines that explain a failed start. The plain tail is often a
+// later run (the restart policy brings a crashed container back) or debug / trace chatter.
+func failureLines(s string, n int) string {
+	var out []string
+	for _, l := range strings.Split(s, "\n") {
+		if strings.Contains(l, "level=fatal") || strings.Contains(l, "level=error") {
+			out = append(out, reLogNoise.ReplaceAllString(l, ""))
+			if len(out) == n {
+				break
+			}
+		}
+	}
+	if len(out) == 0 {
+		return lastLines(s, n)
+	}
+	return strings.Join(out, "\n")
+}
+
+// autheliaStartHint: a plain-language cause for the usual reasons Authelia refuses to start.
+func autheliaStartHint(msg string) string {
+	m := strings.ToLower(msg)
+	switch {
+	case strings.Contains(m, "notification") || strings.Contains(m, "smtp"):
+		return "알림(SMTP) 시작 점검에 실패했습니다 — 메일 서버 주소·포트·사용자·비밀번호를 확인하세요. 이 컨테이너에서 메일 서버로 나가는 연결이 막혀 있을 수도 있습니다. 점검만 건너뛰려면 Authelia 설정 › 알림의 「시작할 때 메일 서버 확인 안 함」(notifier.disable_startup_check)을 켜세요."
+	case strings.Contains(m, "provider=ntp") || strings.Contains(m, "[ntp"):
+		return "시간(NTP) 점검에 실패했습니다 — 시계가 어긋났거나 NTP 서버에 닿지 않습니다. Authelia 설정의 「시간 확인에 실패해도 시작」(ntp.disable_failure)을 켜면 시작은 됩니다."
+	case strings.Contains(m, "provider=storage") || strings.Contains(m, "[storage") || strings.Contains(m, "encryption key"):
+		return "저장소(DB) 점검에 실패했습니다 — 저장소 경로·접속 정보를 확인하세요. 다른 Authelia의 DB를 쓰는 경우 storage.encryption_key가 그 DB를 만든 값과 같아야 합니다."
+	case strings.Contains(m, "provider=user") || strings.Contains(m, "[user") || strings.Contains(m, "authentication"):
+		return "사용자 파일 점검에 실패했습니다 — users_database.yml의 경로·형식을 확인하세요."
+	}
+	return ""
 }
 
 func lastLines(s string, n int) string {

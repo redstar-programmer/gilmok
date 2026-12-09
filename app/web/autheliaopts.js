@@ -341,6 +341,16 @@ function openAutheliaImport(onDone) {
   const overwrite = h('input', { type: 'checkbox' });
   rules.addEventListener('change', () => changed());
   overwrite.addEventListener('change', () => changed());
+  // shown once a preview finds an smtp notifier without a password (the old container had it in
+  // its environment): type the password here, or keep this container's current notifier
+  const smtpPw = h('input', { type: 'password', autocomplete: 'new-password', placeholder: '메일 계정 비밀번호 (Gmail은 앱 비밀번호)' });
+  const keepN = h('input', { type: 'checkbox' });
+  smtpPw.addEventListener('input', () => changed());
+  keepN.addEventListener('change', () => { smtpPw.disabled = keepN.checked; changed(); });
+  const smtpRow = h('div', { class: 'aopt-row', hidden: true },
+    h('div', { class: 'aopt-lbl' }, h('b', null, '메일(SMTP) 비밀번호'),
+      h('small', null, '가져온 파일의 메일 설정에 비밀번호가 없습니다. 원래 컨테이너는 환경변수(AUTHELIA_NOTIFIER_SMTP_PASSWORD_FILE)로 받았을 수 있습니다. 비밀번호가 없으면 Authelia가 메일 서버 로그인에 실패해 시작하지 못합니다.')),
+    h('div', { class: 'aopt-ctl col' }, smtpPw, h('label', { class: 'radio-inline' }, keepN, ' 지금 알림 설정 유지 (메일 설정은 가져오지 않음)')));
   const preview = h('div', { class: 'stack' });
   const err = h('p', { class: 'form-error', role: 'alert', hidden: true });
   const previewBtn = h('button', { type: 'button', class: 'btn' }, '미리보기');
@@ -356,6 +366,10 @@ function openAutheliaImport(onDone) {
     b.usersMode = umode.get();
     b.rules = rules.checked;
     b.overwrite = overwrite.checked;
+    if (!smtpRow.hidden) {
+      if (keepN.checked) b.keepNotifier = true;
+      else if (smtpPw.value) b.smtpPassword = smtpPw.value;
+    }
     return b;
   };
   const list = (label, arr, cls) => (arr && arr.length ? h('div', null, h('b', null, `${label} ${arr.length}`), ' ', h('span', { class: `small ${cls || ''}` }, arr.join(', '))) : null);
@@ -379,6 +393,11 @@ function openAutheliaImport(onDone) {
     const kids = [];
     const b = blocked(r);
     if (b) kids.push(b);
+    if (r.config && r.config.smtpPassword) {
+      smtpRow.hidden = false;
+      kids.push(callout('danger', '가져온 메일(SMTP) 설정에 비밀번호가 없어 Authelia가 시작하지 못합니다 — 위의 「메일(SMTP) 비밀번호」를 넣거나 「지금 알림 설정 유지」를 고른 뒤 다시 미리보기하세요.'));
+      setTimeout(() => smtpPw.focus(), 0);
+    }
     if (r.config) {
       const c = r.config;
       const rowsC = (c.changes || []).map((x) => h('tr', null, h('td', { class: 'mono small' }, x.path),
@@ -408,7 +427,7 @@ function openAutheliaImport(onDone) {
     try {
       const r = await api('POST', '/api/authelia/import', { ...b, dry: true });
       show({ ...r, dry: true });
-      previewed = !r.validateError;
+      previewed = !r.validateError && !(r.config && r.config.smtpPassword);
       go.disabled = !previewed;
     } catch (ex) { err.textContent = ex.message; err.hidden = false; }
   }));
@@ -433,6 +452,7 @@ function openAutheliaImport(onDone) {
         h('small', null, '「설정 항목만」은 세션·2단계·메일 같은 옵션만 지금 파일에 넣고, 비밀값·저장소 경로 등 이 컨테이너에 맞는 부분은 그대로 둡니다. 「파일 전체」는 가져온 파일의 /secrets·경로가 이 컨테이너에도 있어야 합니다.')), h('div', { class: 'aopt-ctl' }, mode)),
       h('div', { class: 'aopt-row' }, h('div', { class: 'aopt-lbl' }, h('b', null, '접근 규칙도 가져오기'),
         h('small', null, 'access_control 규칙으로, 로그인 관문이 켜진 서비스의 정책(1·2단계)과 허용 그룹을 맞춥니다')), h('div', { class: 'aopt-ctl' }, h('label', { class: 'switch mini' }, rules))),
+      smtpRow,
       slot('users', 'users_database.yml', 'authelia_users'),
       h('div', { class: 'aopt-row' }, h('div', { class: 'aopt-lbl' }, h('b', null, '사용자 가져오는 방법'), h('small', null, '합치기는 새 사용자만 더하고, 전부 바꾸기는 가져온 파일과 똑같이 만듭니다')), h('div', { class: 'aopt-ctl' }, umode)),
       h('div', { class: 'aopt-row' }, h('div', { class: 'aopt-lbl' }, h('b', null, '같은 아이디는 가져온 것으로'), h('small', null, '합치기에서 이름이 같은 사용자의 비밀번호·그룹 등을 가져온 값으로 바꿉니다')), h('div', { class: 'aopt-ctl' }, h('label', { class: 'switch mini' }, overwrite))))),

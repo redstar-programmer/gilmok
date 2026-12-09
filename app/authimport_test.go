@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const importedCfg = `theme: dark
@@ -179,5 +180,60 @@ func TestAutheliaImportTemplateProblems(t *testing.T) {
 	}
 	if read(t, sf.autheliaCfg) != before {
 		t.Fatal("preview wrote")
+	}
+}
+
+// AIMP-04: "Settings only" brings an smtp notifier whose password lived in the old container's
+// environment — the preview asks for it, the import refuses without it, and with the password
+// (or "keep the current notifier") it goes through.
+func TestAutheliaImportSMTPPassword(t *testing.T) {
+	f, sf := newStack(t)
+	installFakeDocker(t, func(args []string, stdin []byte) (string, error) {
+		j := strings.Join(args, " ")
+		switch {
+		case strings.Contains(j, ".Config.Env"):
+			return "PATH=/usr/bin\nAUTHELIA_SESSION_SECRET_FILE=/secrets/s\n", nil
+		case strings.Contains(j, "config validate"):
+			return "Configuration parsed and loaded successfully without errors.", nil
+		case strings.HasPrefix(j, "restart"):
+			return "", nil
+		case strings.Contains(j, "{{.State.StartedAt}}"):
+			return time.Now().UTC().Format(time.RFC3339Nano), nil
+		case strings.HasPrefix(j, "logs"):
+			return "time=x level=info msg=\"Startup complete\"", nil
+		}
+		return "", fmt.Errorf("unexpected docker call: %s", j)
+	})
+	c := f.admin(t)
+	imp := "notifier:\n  disable_startup_check: false\n  smtp:\n    address: 'submission://smtp.example.com:587'\n    username: 'me@example.com'\n    sender: 'Auth <me@example.com>'\n"
+	body := func(extra map[string]any) string {
+		m := map[string]any{"config": map[string]string{"name": "c.yml", "content": imp}}
+		for k, v := range extra {
+			m[k] = v
+		}
+		b, _ := json.Marshal(m)
+		return string(b)
+	}
+	before := read(t, sf.autheliaCfg)
+	m := c.must(200, "POST", "/api/authelia/import", body(map[string]any{"dry": true}))
+	if m["config"].(map[string]any)["smtpPassword"] != true {
+		t.Fatalf("missing password not reported: %v", m["config"])
+	}
+	if code, _ := c.do("POST", "/api/authelia/import", body(nil)); code != 400 || read(t, sf.autheliaCfg) != before {
+		t.Fatalf("import without the password: %d", code)
+	}
+	m = c.must(200, "POST", "/api/authelia/import", body(map[string]any{"smtpPassword": "app-pass-123"}))
+	got := read(t, sf.autheliaCfg)
+	if m["ok"] != true || !strings.Contains(got, "app-pass-123") || !strings.Contains(got, "smtp.example.com") || strings.Contains(got, "filesystem") {
+		t.Fatalf("with the password: %v\n%s", m, got)
+	}
+	if raw, _ := json.Marshal(m); strings.Contains(string(raw), "app-pass-123") {
+		t.Fatal("password in the response")
+	}
+	// keep the current notifier: nothing about mail comes in
+	os.WriteFile(sf.autheliaCfg, []byte(before), 0o644)
+	m = c.must(200, "POST", "/api/authelia/import", body(map[string]any{"keepNotifier": true, "dry": true}))
+	if m["config"].(map[string]any)["smtpPassword"] == true || m["config"].(map[string]any)["unchanged"] != true {
+		t.Fatalf("keep notifier: %v", m["config"])
 	}
 }
