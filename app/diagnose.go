@@ -47,7 +47,7 @@ var (
 		{regexp.MustCompile(`(?i)ambiguous site definition`),
 			"같은 주소의 사이트가 둘 있습니다. 서비스의 서브도메인이나 추가 지시어·기본 골격에 같은 주소가 없는지 확인하세요.", ""},
 		{regexp.MustCompile(`(?i)(file to import not found|no such snippet|import .*not found)`),
-			"가져오려는 스니펫(import)이 기본 골격에 없습니다. Caddy 탭 › 전역 설정 › 기본 골격에 그 스니펫을 넣거나 추가 지시어의 import를 지우세요.", ""},
+			"가져오려는 스니펫(import)이 기본 골격에 없습니다. Caddy 탭 › Caddy 설정 › 기본 골격에 그 스니펫을 넣거나 추가 지시어의 import를 지우세요.", ""},
 		{regexp.MustCompile(`(?i)(wrong argument count|unexpected token|unexpected '\}'|expecting|syntax)`),
 			"지시어 문법이 맞지 않습니다. 그 사이트의 「고급 설정 › 추가 지시어」를 확인하세요.", ""},
 		{regexp.MustCompile(`(?i)(\.pem|\.crt|\.key).*(no such file|cannot find)|no such file or directory`),
@@ -55,7 +55,7 @@ var (
 		{regexp.MustCompile(`(?i)unrecognized directive: (\S+)`),
 			"Caddy가 모르는 지시어입니다. 추가 지시어의 오타이거나, 그 지시어를 쓰는 모듈이 이 Caddy 이미지에 없습니다.", ""},
 		{regexp.MustCompile(`(?i)(address already in use|bind: )`),
-			"포트를 다른 프로그램이 쓰고 있습니다. Caddy의 포트 설정(전역 설정 › 포트)이나 같은 포트를 쓰는 다른 컨테이너를 확인하세요.", ""},
+			"포트를 다른 프로그램이 쓰고 있습니다. Caddy의 포트 설정(Caddy 탭 › Caddy 설정 › 포트)이나 같은 포트를 쓰는 다른 컨테이너를 확인하세요.", ""},
 	}
 )
 

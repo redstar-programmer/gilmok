@@ -301,7 +301,12 @@ async function openQuickSetup() {
     crowdsecContainer: setupInput('crowdsecContainer', 'CrowdSec 컨테이너', sg.crowdsecContainer || st.crowdsecContainer, { container: true, found: foundText(det, 'crowdsec') }),
     crowdsecLapi: setupInput('crowdsecLapi', 'CrowdSec LAPI 주소', sg.crowdsecLapi || st.crowdsecLapi),
   };
-  const owner = { tailscaleIp: 'tailscale', caddyContainer: 'caddy', caddyfilePath: 'caddy', autheliaContainer: 'authelia', autheliaConfig: 'authelia', autheliaUsers: 'authelia', crowdsecContainer: 'crowdsec', crowdsecLapi: 'crowdsec' };
+  // a different container picked → its own mounts say where its files are (the in-container paths
+  // ride along in hidden fields: they come from the same container)
+  for (const k of ['caddyfileInCtr', 'autheliaCtrDir']) { const el = h('input', { type: 'hidden', value: sg[k] || st[k] || '' }); fields[k] = { el, f: el }; }
+  { const l = ctrLocator('caddy', fields.caddyContainer.el, { caddyfilePath: fields.caddyfilePath.el, caddyfileInCtr: fields.caddyfileInCtr.el }); fields.caddyContainer.f.append(l.el); if (fields.caddyContainer.el.value) l.run(true); }
+  { const l = ctrLocator('authelia', fields.autheliaContainer.el, { autheliaConfig: fields.autheliaConfig.el, autheliaUsers: fields.autheliaUsers.el, autheliaCtrDir: fields.autheliaCtrDir.el }); fields.autheliaContainer.f.append(l.el); if (fields.autheliaContainer.el.value) l.run(true); }
+  const owner = { caddyfileInCtr: 'caddy', autheliaCtrDir: 'authelia', tailscaleIp: 'tailscale', caddyContainer: 'caddy', caddyfilePath: 'caddy', autheliaContainer: 'authelia', autheliaConfig: 'authelia', autheliaUsers: 'authelia', crowdsecContainer: 'crowdsec', crowdsecLapi: 'crowdsec' };
   const inst = {};
   const netWatchers = []; // re-run the network advice when the Caddy install mode changes
   const compBoxes = {};
@@ -633,6 +638,7 @@ async function openSetupWizard() {
       for (const k of ['caddyContainer', 'caddyfilePath']) if (fresh && !managedNow.caddy && sg[k]) f.inputs[k].value = sg[k];
       const hint = foundText(det, 'caddy');
       if (hint) f.inputs.caddyContainer.closest('.field').append(h('small', { class: 'setup-found' }, hint));
+      f.inputs.caddyContainer.closest('.field').append(ctrLocator('caddy', f.inputs.caddyContainer, { caddyfilePath: f.inputs.caddyfilePath, caddyfileInCtr: f.inputs.caddyfileInCtr }).el);
       const show = () => {
         const m = f.inputs.caddyMode.value;
         const vis = { caddyContainer: m === 'docker', caddyfileInCtr: m === 'docker', caddyAdmin: m === 'api', caddyBin: m === 'native' };
@@ -653,8 +659,9 @@ async function openSetupWizard() {
       for (const k of ['autheliaContainer', 'autheliaConfig', 'autheliaUsers']) if (fresh && !managedNow.authelia && sg[k]) f.inputs[k].value = sg[k];
       const hint = foundText(det, 'authelia');
       if (hint) f.inputs.autheliaContainer.closest('.field').append(h('small', { class: 'setup-found' }, hint));
+      f.inputs.autheliaContainer.closest('.field').append(ctrLocator('authelia', f.inputs.autheliaContainer, { autheliaConfig: f.inputs.autheliaConfig, autheliaUsers: f.inputs.autheliaUsers, autheliaCtrDir: f.inputs.autheliaCtrDir }).el);
       const save = saveUnlessManaged('authelia', f);
-      return { lead: '길목은 configuration.yml의 access_control 블록과 사용자 파일만 고칩니다. 아직 Authelia가 없으면 위에서 길목이 설치할 수 있습니다.', body: h('div', { class: 'stack' }, stackTop('authelia'), connBlock('authelia', 'Authelia', f), checkBtn('authelia', save)), save };
+      return { lead: '적용할 때 길목이 자동으로 바꾸는 것은 configuration.yml의 access_control 블록과 사용자 파일뿐입니다. 아직 Authelia가 없으면 위에서 길목이 설치할 수 있습니다.', body: h('div', { class: 'stack' }, stackTop('authelia'), connBlock('authelia', 'Authelia', f), checkBtn('authelia', save)), save };
     },
     cloudflare() {
       const holder = h('div');

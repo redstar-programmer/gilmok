@@ -27,7 +27,7 @@ import (
 func init() {
 	stackKinds["authelia"] = &stackKind{
 		Label: "Authelia", DefaultName: "gilmok-authelia", Project: "gilmok-authelia", Service: "authelia",
-		ports: func(*App, map[string]string) []string { return nil }, // reached over the Docker network only
+		ports:  func(*App, map[string]string) []string { return nil }, // reached over the Docker network only
 		render: renderAutheliaStack, verify: verifyAutheliaStack, adopt: adoptAutheliaStack, check: checkAutheliaOptions,
 	}
 }
@@ -92,7 +92,8 @@ authentication_backend:
       algorithm: 'argon2'
 session:
   cookies:
-    - domain: ` + q(dom) + `
+    - name: 'gilmok_authelia_session' # its own cookie: another Authelia on the domain keeps 'authelia_session'
+      domain: ` + q(dom) + `
       authelia_url: ` + q("https://"+portal+"."+dom) + `
 storage:
   local:

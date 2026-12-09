@@ -240,6 +240,10 @@ var permRoutes = []permRoute{
 	{regexp.MustCompile(`^/api/crowdsec/sync$`), true, "apply"},
 	{regexp.MustCompile(`^/api/crowdsec/bouncer$`), true, "system"},
 	{regexp.MustCompile(`^/api/crowdsec/machine$`), true, "system"},
+	{regexp.MustCompile(`^/api/authelia/files/users$`), true, "authelia_users"},
+	{regexp.MustCompile(`^/api/authelia/files/config$`), true, "system"},
+	{regexp.MustCompile(`^/api/authelia/options$`), true, "system"},
+	{regexp.MustCompile(`^/api/authelia/import$`), true, ""}, // checked in the handler (config → system, users → authelia_users)
 	{regexp.MustCompile(`^/api/authelia/(restarted|restore)$`), true, "apply"},
 	{regexp.MustCompile(`^/api/stacks/`), true, "system"},
 	{regexp.MustCompile(`^/api/notify`), true, "system"},

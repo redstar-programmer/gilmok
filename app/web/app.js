@@ -57,6 +57,23 @@ const ICONS = {
   code: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.5 2.5',
   folder: 'M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z',
+  sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  phone: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
+  fingerprint: 'M7 11a5 5 0 0 1 10 0v2M12 11v4c0 2-1 4-3 5M15 14c0 3-1 5-2 6M4 13a8 8 0 0 1 16-3M9 15c0 1.5-.5 3-1.5 4',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  layers: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5',
+  shieldcheck: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3zM8.5 12l2.5 2.5 4.5-5',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  filetext: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6',
+  package: 'M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8M7.5 5.5l9 5',
+  cube: 'M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8',
+  pencil: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
+  chevron: 'M9 6l6 6-6 6',
+  info: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-5M12 8h.01',
+  alert: 'M12 3l10 18H2L12 3zM12 10v4M12 17.5h.01',
+  xcircle: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM15 9l-6 6M9 9l6 6',
+  checkcircle: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM8 12.5l2.7 2.7L16 10',
 };
 function icon(name, cls = '') {
   const s = document.createElementNS(SVG_NS, 'svg');
@@ -181,7 +198,9 @@ function noteBuild(b) {
 // ======================================================================= toasts
 
 function toast(msg, kind = 'ok', ms = 4500) {
-  const t = h('div', { class: `toast ${kind}` }, msg);
+  const close = h('button', { type: 'button', class: 'toast-x', 'aria-label': '알림 닫기' }, icon('x'));
+  const t = h('div', { class: `toast ${kind}` }, h('span', { class: 'toast-msg' }, msg), close);
+  close.addEventListener('click', () => t.remove());
   $('#toasts').append(t);
   setTimeout(() => t.remove(), ms);
 }
@@ -610,11 +629,9 @@ async function showApp() {
   const def = S.state.services.length ? 'dashboard' : 'services';
   selectTab(TABS.includes(want) ? want : def, false);
   maybeOfferSetup();
-  // entry notices: updates, disk
-  const up = S.state.updates || {};
-  if (up.count > 0) toast(`새 이미지 ${up.count}건 — 위쪽 「↑ 업데이트」에서 확인하세요`, 'warn', 9000);
+  // entry notice only when request logging has stopped — updates and disk warnings already sit in the top bar
   const disk = S.state.disk || {};
-  if (disk.level === 'critical' || disk.level === 'stop') toast(`디스크 여유 ${(disk.freePct || 0).toFixed(1)}% — 로그 탭에서 정리하세요`, 'err', 12000);
+  if (disk.level === 'stop') toast(`디스크 여유 ${(disk.freePct || 0).toFixed(1)}% — 요청 로그 기록을 멈췄습니다. 로그 탭에서 정리하세요`, 'err', 12000);
 }
 
 function renderTopbar() {
@@ -637,7 +654,7 @@ function renderTopbar() {
     const pend = st.pending || [];
     const n = pend.length;
     // a button so keyboard users reach it too; the list shows on hover / focus, a click opens the apply dialog
-    const pill = h('button', { type: 'button', class: 'pending-pill' }, n ? `적용 대기 변경 ${n}건` : '적용 대기 변경 있음');
+    const pill = h('button', { type: 'button', class: 'pending-pill' }, n ? `적용 대기 ${n}건` : '적용 대기');
     pill.addEventListener('click', openApply);
     area.append(hoverTip(pill, () => h('div', { class: 'tip-body' },
       h('b', null, n ? `적용을 기다리는 변경 ${n}건` : '적용을 기다리는 변경이 있습니다'),
@@ -655,7 +672,7 @@ function renderTopbar() {
   const disk = st.disk || {};
   if (disk.level && disk.level !== 'ok') {
     const txt = { warn: '디스크 여유 부족', critical: '디스크 여유 매우 부족', stop: '디스크 위험 — 요청 로그 중단' }[disk.level];
-    const b = h('button', { type: 'button', class: `top-pill ${disk.level}`, title: `여유 ${(disk.freePct || 0).toFixed(1)}% — 로그 탭에서 정리하세요` }, `${disk.level === 'warn' ? '!' : '✗'} `, txt, ` ${(disk.freePct || 0).toFixed(0)}%`); // separate text nodes: txt is translated on its own (i18n.js)
+    const b = h('button', { type: 'button', class: `top-pill ${disk.level}`, title: `${txt} — 여유 ${(disk.freePct || 0).toFixed(1)}%, 로그 탭에서 정리하세요` }, `${disk.level === 'warn' ? '!' : '✗'} `, '디스크', ` ${(disk.freePct || 0).toFixed(0)}%`); // separate text nodes: translated on their own (i18n.js)
     b.addEventListener('click', () => gotoTab('logs'));
     area.append(b);
   }
@@ -677,7 +694,7 @@ function renderTopbar() {
   }
   const up = st.updates || {};
   if (up.count > 0) {
-    const b = h('button', { type: 'button', class: 'top-pill update' }, `↑ 업데이트 ${up.count}건`);
+    const b = h('button', { type: 'button', class: 'top-pill update' }, `↑ 업데이트 ${up.count}`);
     b.addEventListener('click', openUpdates);
     const avail = (up.items || []).filter((it) => it.available);
     area.append(hoverTip(b, () => h('div', { class: 'tip-body' },
@@ -843,9 +860,16 @@ function selectTab(name, focus = true) {
   renderPanel();
 }
 
+// every tab is a console page (design tokens --cx-*, no backdrop). The component tabs draw the
+// full-height sidebar shell (stepsLayout console); the others get the same page padding (cx-plain).
+const CONSOLE_TABS = new Set(['dashboard', 'services', 'caddy', 'authelia', 'cloudflare', 'crowdsec', 'logs', 'gilmok']);
+const STEP_TABS = new Set(['caddy', 'authelia', 'cloudflare', 'crowdsec', 'gilmok']);
+
 function renderPanel() {
   const panel = $('#panel');
   panel.replaceChildren();
+  document.body.classList.toggle('console', CONSOLE_TABS.has(S.tab));
+  panel.classList.toggle('cx-plain', CONSOLE_TABS.has(S.tab) && !STEP_TABS.has(S.tab));
   S.usersRedraw = null;
   const r = { dashboard: renderDashboard, services: renderServices, caddy: renderCaddy, authelia: renderAuthelia, cloudflare: renderCloudflare, crowdsec: renderCrowdSec, logs: renderLogs, gilmok: renderGilmok }[S.tab];
   r(panel);
@@ -1785,7 +1809,7 @@ const STEP_STATES = {
  * address the parts by their own ids, and the group shows the worst state of its parts.
  * Hover shows the description; click / Enter / ↑↓ select.
  */
-function stepsLayout(panel, { title, lead, steps }) {
+function stepsLayout(panel, { title, lead, steps, console: cons }) {
   const tab = S.tab;
   S.stepSel = S.stepSel || {};
   S.subSel = S.subSel || {};
@@ -1823,7 +1847,9 @@ function stepsLayout(panel, { title, lead, steps }) {
     const n = aside ? '' : String(seqNo);
     const numMark = aside ? '·' : n; // standalone items are not numbered in the setup flow
     const secId = `step-${tab}-${s.id}`;
-    const dot = h('span', { class: 'step-dot', 'aria-hidden': 'true' }, numMark);
+    // console sidebar: an icon per item and a state dot; otherwise the numbered stepper
+    const dot = cons ? h('span', { class: 'step-ico', 'aria-hidden': 'true' }, icon((cons.icons || {})[s.id] || 'sliders'))
+      : h('span', { class: 'step-dot', 'aria-hidden': 'true' }, numMark);
     const stateEl = h('span', { class: 'st-state' });
     const btn = h('button', { type: 'button', class: `st-item${aside ? ' aside' : ''}`, role: 'tab', id: `${secId}-tab`, 'aria-controls': secId, 'aria-selected': 'false' },
       dot, h('span', { class: 'st-text' }, h('b', null, s.title), stateEl));
@@ -1843,7 +1869,7 @@ function stepsLayout(panel, { title, lead, steps }) {
       stateEl.textContent = t;
       btn.dataset.state = state;
       dot.dataset.state = state;
-      dot.textContent = state === 'ok' ? '✓' : state === 'fail' ? '!' : numMark;
+      if (!cons) dot.textContent = state === 'ok' ? '✓' : state === 'fail' ? '!' : numMark;
       btn.title = `${s.title}${t ? ` — ${t}` : ''}${s.desc ? `\n${s.desc}` : ''}`;
     };
     let body = s.body;
@@ -1909,7 +1935,7 @@ function stepsLayout(panel, { title, lead, steps }) {
       pickSub(s.children.some((c) => c.id === wantSub) ? wantSub : s.children[0].id, false);
       body = h('div', { class: 'stack' }, subBar, ...panels);
     }
-    const sec = h('section', { class: 'glass card step', id: secId, role: 'tabpanel', tabindex: '-1', 'aria-labelledby': `${secId}-tab`, hidden: true },
+    const sec = h('section', { class: s.flat || cons ? 'step flat' : 'glass card step', id: secId, role: 'tabpanel', tabindex: '-1', 'aria-labelledby': `${secId}-tab`, hidden: true },
       h('div', { class: 'step-head' }, h('span', { class: `step-num${aside ? ' aside' : ''}`, 'aria-hidden': 'true' }, numMark),
         h('div', { class: 'grow' }, h('h2', null, s.title), s.desc ? h('p', { class: 'small muted' }, s.desc) : null), hbadge),
       h('div', { class: 'step-body' }, body));
@@ -1921,13 +1947,23 @@ function stepsLayout(panel, { title, lead, steps }) {
       setOwn(s.state || 'todo', s.stateText);
     }
   });
-  const railNav = h('nav', { class: 'tree-rail glass', 'aria-label': `${title} 단계` }, rail);
-  if (asideRail.children.length) {
-    railNav.append(h('div', { class: 'aside-sep', role: 'separator' }), asideRail);
+  if (cons) {
+    // the page's title lives at the top of the sidebar; the sidebar runs the full height
+    const side = h('nav', { class: 'cx-side', 'aria-label': `${title} 단계` },
+      h('div', { class: 'cx-side-head' }, h('h1', null, title), cons.subtitle ? h('p', null, cons.subtitle) : null),
+      rail,
+      asideRail.children.length ? [h('div', { class: 'cx-side-label' }, cons.asideLabel || '관리'), asideRail] : null);
+    if (lead) side.title = lead;
+    panel.append(h('div', { class: 'cx-shell' }, side, h('div', { class: 'cx-main' }, detail)));
+  } else {
+    const railNav = h('nav', { class: 'tree-rail glass', 'aria-label': `${title} 단계` }, rail);
+    if (asideRail.children.length) {
+      railNav.append(h('div', { class: 'aside-sep', role: 'separator' }), asideRail);
+    }
+    panel.append(
+      h('div', { class: 'tab-head' }, h('h1', null, title), lead ? h('p', { class: 'muted' }, lead) : null),
+      h('div', { class: 'tree-layout' }, railNav, detail));
   }
-  panel.append(
-    h('div', { class: 'tab-head' }, h('h1', null, title), lead ? h('p', { class: 'muted' }, lead) : null),
-    h('div', { class: 'tree-layout' }, railNav, detail));
   select(S.stepSel[tab] || steps[0].id, false);
   return { set: (id, state, text) => setters[id] && setters[id](state, text), select: (id) => select(id, true) };
 }
@@ -1969,16 +2005,47 @@ function ctrSummary(c) {
 
 const checkStateText = (r) => ({ ok: '연결됨', warn: '확인 필요', fail: '문제 있음' }[r.status] || '');
 
+/**
+ * The connection result as one compact checklist: a summary line, then a row per check — problems
+ * first, each with its fix right there when Gilmok has one (setupFixFor), the rest folded.
+ */
+function checkRows(target, res, rerun) {
+  const checks = res.checks || [];
+  const bad = checks.filter((c) => c.status === 'fail' || c.status === 'warn');
+  const good = checks.filter((c) => !bad.includes(c));
+  const row = (c) => {
+    const [mark, sr] = CHECK_MARK[c.status] || ['?', c.status];
+    let fix = null;
+    if (bad.includes(c) && typeof setupFixFor === 'function') {
+      try {
+        const f = setupFixFor(target, c, {}, () => rerun(), () => null);
+        if (f && f.querySelector && f.querySelector('button, input')) fix = f;
+      } catch { /* no fix for this one */ }
+    }
+    return h('li', { class: `chk-row ${c.status}` },
+      h('span', { class: 'chk-mark', 'aria-hidden': 'true' }, mark),
+      h('div', { class: 'chk-body' }, h('b', null, h('span', { class: 'sr-only' }, `${sr}: `), c.label), c.detail ? h('small', null, c.detail) : null, fix));
+  };
+  const n = { ok: good.filter((c) => c.status === 'ok').length, warn: checks.filter((c) => c.status === 'warn').length, fail: checks.filter((c) => c.status === 'fail').length };
+  const summary = h('div', { class: `chk-summary ${res.status || 'fail'}` },
+    h('b', null, checkStateText(res) || '확인 못 함'),
+    h('span', { class: 'small muted' }, [`정상 ${n.ok}`, n.warn ? `확인 필요 ${n.warn}` : null, n.fail ? `문제 ${n.fail}` : null].filter(Boolean).join(' · ')));
+  return h('div', { class: 'stack chk' }, summary,
+    bad.length ? h('ul', { class: 'chk-list', 'aria-label': '확인할 항목' }, bad.map(row)) : null,
+    good.length ? h('details', { class: 'chk-more', open: !bad.length && good.length <= 4 }, h('summary', null, `정상 항목 ${good.length}개`), h('ul', { class: 'chk-list' }, good.map(row))) : null);
+}
+
 /** A "connection" step body: check results + a re-check button. onResult(res) updates step state. */
-function connectionBlock(target, onResult) {
+function connectionBlock(target, onResult, { render } = {}) {
   const box = h('div', { class: 'stack' }, spinnerRow('연결 상태 확인 중…'));
-  const btn = h('button', { type: 'button', class: 'btn' }, icon('refresh'), '다시 확인');
+  const btn = h('button', { type: 'button', class: 'btn' }, icon('refresh'), '연결 테스트');
   const run = async (force) => {
     if (force) box.replaceChildren(spinnerRow('연결 상태 확인 중…'));
     try {
       const res = await loadCheck(target, force);
       if (!box.isConnected) return res;
-      fill(box, checkList(res), res.container ? h('details', { class: 'ctr-more' }, h('summary', null, '연결 대상 정보'), ctrSummary(res.container)) : null);
+      if (render) fill(box, render(res, () => run(true)));
+      else fill(box, checkRows(target, res, () => run(true)), res.container ? h('details', { class: 'ctr-more' }, h('summary', null, '연결 대상 정보'), ctrSummary(res.container)) : null);
       onResult && onResult(res);
       return res;
     } catch (ex) {
@@ -2019,6 +2086,220 @@ function containerPicker(input) {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
   return sel;
+}
+
+/**
+ * Under 「Docker 컨테이너」: which container — the one Gilmok installed (gilmok-caddy …) or an existing
+ * one. The two are never mixed (사용자 요구):
+ *  - installed by Gilmok: container and file paths are Gilmok's (locked); what is left to do is
+ *    importing the old configuration (managedExtra)
+ *  - existing container: pick it, and the file paths come from that container's own mounts (locked;
+ *    「경로 직접 고치기」 unlocks them when Gilmok cannot work them out)
+ * opts: { modeKey, isDocker(mode), ctrKey, managedKeys, autoKeys, label, managedExtra(), onChanged }
+ */
+function connSource(kind, form, opts) {
+  const inp = form.inputs;
+  const name = uid('src');
+  const box = h('div', { class: 'conn-source stack' });
+  const detail = h('div', { class: 'stack' });
+  let stacks = null;
+  let choice = null;
+  let unlocked = false;
+  const card = typeof stackCard === 'function' ? stackCard(kind, () => { reload(); if (opts.onChanged) opts.onChanged(); }) : null;
+  const srcDesc = h('p', { class: 'hint' });
+  const DESC = {
+    managed: '길목이 컨테이너를 만들고 관리합니다. 컨테이너와 파일 경로는 길목이 정합니다.',
+    existing: '이미 실행 중인 컨테이너를 고르면, 파일 경로는 그 컨테이너 설정에서 가져옵니다.',
+  };
+  const radio = (value, title) => {
+    const r = h('input', { type: 'radio', name, value });
+    r.addEventListener('change', () => { choice = value; unlocked = false; apply(); form.dispatchEvent(new Event('change', { bubbles: true })); });
+    const lbl = h('label', null, r, h('span', null, title));
+    lbl.input = r;
+    return lbl;
+  };
+  const rManaged = radio('managed', `길목이 설치한 ${opts.label}`);
+  const rExisting = radio('existing', '기존 컨테이너');
+  const lblId = uid('srcl');
+  box.append(h('div', { class: 'field' },
+    h('span', { class: 'field-label', id: lblId }, '컨테이너'),
+    h('div', { class: 'segmented', role: 'radiogroup', 'aria-labelledby': lblId }, ...(opts.existingFirst ? [rExisting, rManaged] : [rManaged, rExisting])), srcDesc), detail);
+  const unlockBtn = h('button', { type: 'button', class: 'btn sm ghost' }, '경로 직접 고치기');
+  unlockBtn.addEventListener('click', () => { unlocked = !unlocked; apply(); });
+  // 「경로 직접 고치기」 sits with the paths it unlocks (the file section), else under the choice
+  const unlockRow = h('div', { class: 'row wrap conn-unlock', hidden: true }, h('span', { class: 'small muted grow' }, '파일 경로는 고른 컨테이너의 마운트에서 찾아 채웁니다.'), unlockBtn);
+  {
+    const f = opts.autoKeys.length && inp[opts.autoKeys[0]] && inp[opts.autoKeys[0]].closest('.field');
+    const sec = f && f.closest('.conn-section, .cx-section');
+    const body = sec && sec.querySelector(':scope > .cx-section-body');
+    if (body) body.prepend(unlockRow); // console page: above the fields, not in the narrow heading column
+    else if (sec) sec.firstElementChild.append(unlockRow); else if (f) f.before(unlockRow); else box.append(unlockRow);
+  }
+
+  const lockField = (k, locked) => {
+    const el = inp[k];
+    if (!el) return;
+    const f = el.closest('.field');
+    el.disabled = locked;
+    for (const b of f.querySelectorAll('button, select.ctr-picker')) if (b !== unlockBtn) b.disabled = locked;
+    for (const x of f.querySelectorAll('.ctr-locate')) x.hidden = locked;
+    f.classList.toggle('locked', locked);
+  };
+  const rec = () => stacks && stacks[kind] && stacks[kind].record;
+  const apply = () => {
+    const docker = opts.isDocker(inp[opts.modeKey].value);
+    box.hidden = !docker;
+    rManaged.input.checked = choice === 'managed';
+    rExisting.input.checked = choice === 'existing';
+    const managed = docker && choice === 'managed';
+    const ms = stacks && stacks[kind] && stacks[kind].settings;
+    for (const k of opts.managedKeys) {
+      if (managed && ms && ms[k] != null) inp[k].value = ms[k];
+      lockField(k, managed);
+    }
+    if (docker && choice === 'existing') for (const k of opts.autoKeys) lockField(k, !unlocked);
+    if (!docker) for (const k of [...opts.managedKeys, ...opts.autoKeys]) lockField(k, false);
+    unlockBtn.textContent = unlocked ? '경로 다시 잠그기' : '경로 직접 고치기';
+    srcDesc.textContent = DESC[choice] || '';
+    const kids = [];
+    if (managed) {
+      const r = rec();
+      if (!r) kids.push(callout('', `아직 설치하지 않았습니다. 아래에서 설치하면 컨테이너와 경로가 자동으로 정해집니다.`));
+      else if (settings()[opts.ctrKey] !== r.container) {
+        const use = h('button', { type: 'button', class: 'btn sm primary' }, `${r.container} 쓰기`);
+        use.disabled = !can('system');
+        use.addEventListener('click', () => busy(use, async () => {
+          try {
+            await api('POST', `/api/stacks/${kind}/use`, {});
+            await refreshState();
+            toast(`길목이 설치한 ${opts.label}(${r.container})를 쓰도록 바꿨습니다`);
+            renderPanel();
+          } catch (ex) { toast(ex.message, 'err', 9000); }
+        }));
+        kids.push(callout('warn', h('span', null, `지금 설정은 다른 컨테이너(${settings()[opts.ctrKey] || '없음'})를 가리킵니다.`), h('div', null, use)));
+      }
+      if (r && opts.managedExtra) kids.push(opts.managedExtra());
+      // install · mTLS CA · compose · install details: inline (status first) or folded unless nothing is installed yet
+      if (card && opts.inline) kids.unshift(h('div', { class: 'cx-managed' }, card));
+      else if (card) kids.push(h('details', { class: 'conn-adv', open: !r }, h('summary', null, r ? '고급 — 설치 정보 · 시작/정지 · compose 편집' : `${opts.label} 설치`), card));
+    }
+    unlockRow.hidden = opts.noUnlockRow || !(docker && choice === 'existing' && opts.autoKeys.length);
+    if (opts.onApply) opts.onApply({ managed, docker, choice, unlocked });
+    // fields the install itself shows (the container name) are hidden instead of locked, when asked
+    for (const k of opts.hideInManaged || []) inp[k].closest('.field').classList.toggle('cx-hide', managed);
+    detail.replaceChildren(...kids);
+  };
+  const reload = async () => {
+    try { stacks = (await loadStacks()).stacks || {}; } catch { stacks = {}; }
+    if (choice == null) {
+      const r = rec();
+      choice = r && (settings()[opts.ctrKey] === r.container || !settings()[opts.ctrKey]) ? 'managed' : 'existing';
+    }
+    apply();
+  };
+  inp[opts.modeKey].addEventListener('change', apply);
+  // place it right under the environment choice
+  inp[opts.modeKey].closest('.field').after(box);
+  choice = null;
+  apply();
+  reload();
+  return {
+    el: box, apply,
+    seg: box.querySelector('.segmented'),
+    // console pages put 「직접 수정」 in the file section header instead of the unlock row
+    toggleUnlock: () => { unlocked = !unlocked; apply(); return unlocked; },
+    canUnlock: () => opts.isDocker(inp[opts.modeKey].value) && choice === 'existing',
+  };
+}
+
+/**
+ * ctrLocator(kind, ctrInput, targets): when a Caddy / Authelia container is picked, read where its
+ * config files really are (its mounts → the path Gilmok sees, GET /api/docker/locate) and fill the
+ * path fields. targets = { settingsKey: input }. Returns { el, run } — el is the result line + button.
+ */
+function ctrLocator(kind, ctrInput, targets) {
+  const out = h('div', { class: 'ctr-locate', 'aria-live': 'polite' });
+  const btn = h('button', { type: 'button', class: 'btn sm ghost' }, icon('search'), '컨테이너에서 파일 위치 찾기');
+  btn.disabled = typeof can === 'function' && !can('system');
+  let gen = 0;
+  const run = async (quiet) => {
+    const name = ctrInput.value.trim();
+    if (!name) { if (!quiet) fill(out, h('small', { class: 'hint' }, '먼저 컨테이너를 고르세요')); return; }
+    const my = ++gen;
+    fill(out, h('small', { class: 'muted' }, `${name} 의 마운트를 읽는 중…`));
+    let r;
+    try { r = await api('GET', `/api/docker/locate?kind=${kind}&container=${encodeURIComponent(name)}`); } catch (ex) {
+      if (my === gen) fill(out, quiet ? null : h('small', { class: 'form-error' }, ex.message));
+      return;
+    }
+    if (my !== gen) return;
+    const changed = [];
+    for (const [k, v] of Object.entries(r.settings || {})) {
+      const el = targets[k];
+      if (!el || !v || el.value === v) continue;
+      el.value = v;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      changed.push(k);
+    }
+    const rows = (r.files || []).map((f) => h('li', null,
+      h('b', null, f.label), ' ', f.exists ? h('span', { class: 'ok-text' }, '✓ ') : h('span', { class: 'warn-text' }, '! '),
+      h('code', null, f.inCtr), ' → ', f.exists ? h('code', null, f.local) : f.host ? h('span', null, h('code', null, f.host), ' (길목이 볼 수 없음)') : h('span', null, '마운트 없음 (이미지 안)')));
+    fill(out, h('div', { class: (r.mount || []).length || (r.files || []).some((f) => !f.exists) ? 'callout warn small' : 'callout small' },
+      h('div', null, h('b', null, `${name} 컨테이너가 읽는 파일`), changed.length ? ` — 아래 칸을 채웠습니다 (저장해야 반영)` : ''),
+      h('ul', { class: 'tight' }, rows),
+      (r.mount || []).length ? h('div', null, '길목이 이 파일을 고치려면 그 폴더를 길목 컨테이너에도 마운트해야 합니다 — 길목 compose의 volumes에 추가하고 길목을 다시 만드세요:',
+        h('pre', { class: 'mono small', translate: 'no' }, r.mount.map((m, i) => `      - ${m}:/stacks/${kind}${r.mount.length > 1 ? `-${i + 1}` : kind === 'authelia' ? '-config' : ''}`).join('\n'))) : null,
+      ...(r.notes || []).map((n) => h('div', { class: 'small muted' }, n))));
+  };
+  btn.addEventListener('click', () => busy(btn, () => run(false)));
+  ctrInput.addEventListener('change', () => run(true));
+  return { el: h('div', { class: 'stack' }, h('div', { class: 'row' }, btn), out), run };
+}
+
+/**
+ * Edit Authelia's configuration.yml / users_database.yml on screen. Secrets arrive as '***' and are
+ * put back by the server; a plain password typed into users_database.yml is hashed when saved.
+ */
+async function openAutheliaFileEditor(which, onDone) {
+  let cur;
+  try { cur = await api('GET', `/api/authelia/files/${which}`); } catch (ex) { toast(ex.message, 'err'); return; }
+  const ta = h('textarea', { rows: '24', 'aria-label': cur.label, spellcheck: 'false' });
+  ta.value = cur.content;
+  const editor = codeEditor(ta, { lang: 'yaml' });
+  const err = h('p', { class: 'form-error', role: 'alert', hidden: true });
+  const logBox = h('div');
+  const save = h('button', { type: 'button', class: 'btn primary' }, cur.docker ? '검증 후 저장 · Authelia 재시작' : '저장');
+  const close = h('button', { type: 'button', class: 'btn ghost' }, '닫기');
+  const body = h('div', { class: 'stack' },
+    callout('', h('b', null, cur.label), h('span', { class: 'mono small' }, ` ${cur.path}`),
+      h('ul', { class: 'tight small' },
+        h('li', null, `비밀값 ${cur.masked}개는 '***' 로 가려져 있습니다. 그대로 두면 원래 값이 유지되고, 새 값을 적으면 그 값으로 바뀝니다.`),
+        which === 'users'
+          ? h('li', null, '새 사용자나 비밀번호 변경은 password 칸에 평문(10자 이상)을 적으면 저장할 때 argon2id 해시로 바꿉니다. groups 는 반드시 목록(예: [] 또는 - admins)이어야 합니다.')
+          : h('li', null, h('code', null, 'access_control'), ' 블록은 길목이 서비스 설정으로 만드는 부분이라 여기서 고쳐도 반영되지 않습니다 — 「접근 정책」에서 고치세요.'),
+        cur.docker
+          ? h('li', null, which === 'config' ? '저장하면 Authelia 자체 검증을 먼저 하고, 백업 → 쓰기 → 재시작 → 정상 시작 확인 순서로 반영합니다. 시작하지 못하면 이전 파일로 되돌립니다.' : '저장하면 백업 → 쓰기 → Authelia 재시작 → 정상 시작 확인 순서로 반영합니다. 시작하지 못하면 이전 파일로 되돌립니다.')
+          : h('li', null, 'Authelia가 Docker 밖에 있어 길목은 파일만 씁니다 — 다시 시작은 직접 하세요.'),
+        h('li', null, '재시작하는 몇 초 동안 Authelia 로그인을 쓰는 사이트가 잠깐 응답하지 않습니다.'))),
+    editor, err, logBox);
+  const d = openDialog({ title: `Authelia ${cur.label} 편집`, size: 'wide', body, footer: [h('span', { class: 'grow' }), close, save],
+    beforeClose: async () => ta.value === cur.content || confirmDialog({ title: '닫기', message: '저장하지 않은 수정이 있습니다. 닫을까요?', okText: '닫기' }) });
+  close.addEventListener('click', () => d.tryClose());
+  save.addEventListener('click', () => busy(save, async () => {
+    err.hidden = true;
+    let r;
+    try { r = await api('PUT', `/api/authelia/files/${which}`, { content: ta.value }); } catch (ex) { err.textContent = ex.message; err.hidden = false; return; }
+    for (const n of r.notes || []) toast(n, 'warn', 9000);
+    logBox.replaceChildren(...((r.log || []).length ? [h('h3', null, '진행'), h('pre', { class: 'log mono small' }, r.log.join('\n'))] : []));
+    if (r.unchanged) { toast('바뀐 내용이 없습니다'); return; }
+    if (!r.ok) { err.textContent = r.error || '저장하지 못했습니다'; err.hidden = false; return; }
+    toast(`${cur.label} 을(를) 저장했습니다`);
+    cur = await api('GET', `/api/authelia/files/${which}`);
+    ta.value = cur.content;
+    editor.refresh();
+    onDone && onDone();
+  }));
 }
 
 /**
@@ -2151,6 +2432,18 @@ function settingsFields(defs) {
       s.input.dataset.key = f.key;
       return s;
     }
+    if (f.type === 'choice' && f.compact) { // a plain select + the chosen option's description
+      const desc = h('p', { class: 'hint choice-desc' });
+      const el = h('select', null, f.options.map((o) => h('option', { value: o.value, selected: String(st[f.key]) === o.value, disabled: !!o.disabled }, o.disabled && o.disabledWhy ? `${o.label} — ${o.disabledWhy}` : o.label)));
+      const sync = () => { const o = f.options.find((x) => x.value === el.value); desc.textContent = o ? o.desc : ''; };
+      el.addEventListener('change', sync);
+      sync();
+      read[f.key] = () => el.value;
+      inputs[f.key] = el;
+      const fl = field(f.label, el, f.hint);
+      fl.append(desc);
+      return fl;
+    }
     if (f.type === 'choice') {
       const name = uid('ch');
       const choiceIcon = (name) => {
@@ -2187,7 +2480,13 @@ function settingsFields(defs) {
       el.value = st[f.key] || '';
       read[f.key] = () => el.value;
       inputs[f.key] = el;
-      return field(f.label, el, f.hint);
+      const fl = field(f.label, el, f.hint);
+      if (f.lang && typeof codeEditor === 'function') { // syntax colors (codeedit.js)
+        const mark = h('span');
+        el.replaceWith(mark);
+        mark.replaceWith(codeEditor(el, { lang: f.lang }));
+      }
+      return fl;
     }
     const el = h('input', {
       type: f.type === 'number' ? 'number' : 'text', value: st[f.key] ?? '', autocomplete: 'off', spellcheck: 'false',
@@ -2475,43 +2774,116 @@ function renderCaddy(panel) {
   const nPublic = sites.filter((s) => s.exposure === 'public').length;
   let L;
 
-  const conn = connectionBlock('caddy', (r) => L.set('conn', r.status || 'fail', checkStateText(r)));
+  // ---- 연결: the console page (body.console, consoleui.js) — status panel, environment cards,
+  // container (기존 / 길목 설치), Caddyfile paths with their actions, advanced, sticky action bar
+  const targetInfo = h('div');
+  let bar = null;
+  const conn = connectionBlock('caddy', (r) => { L.set('conn', r.status || 'fail', checkStateText(r)); if (bar) bar.result(r); },
+    { render: (res, rerun) => cxStatusPanel('caddy', res, rerun, { what: 'Caddy', slot: targetInfo,
+      go: { cftoken: () => gotoTab('cloudflare', 'token') } }) });
   const modeHelp = h('div');
+  let caddySrc = null;
   const connForm = settingsForm([
-    { key: 'caddyMode', type: 'choice', label: 'Caddy 위치', hint: '「PC에 설치」 두 가지는 길목이 어디서 실행되느냐의 차이입니다 — 길목이 Docker 안이면 Windows 프로그램을 직접 실행할 수 없어서 Caddy의 관리 창구(HTTP :2019)로 연결합니다.',
+    { key: 'caddyMode', type: 'choice', label: 'Caddy 위치',
       options: [
-        { value: 'docker', icon: 'box', label: 'Docker 컨테이너', desc: 'Caddy가 Docker에서 실행 (지금 구성). 길목이 docker exec로 검증·적용' },
-        { value: 'api', icon: 'host', label: 'PC에 설치 · 길목은 Docker', desc: 'Windows 등에 직접 설치한 Caddy. 길목이 Caddy 관리 API(:2019)에 HTTP로 접속해 검증·적용' },
-        { value: 'native', icon: 'server', label: 'PC에 설치 · 길목도 같은 PC', desc: '길목을 Docker 없이 같은 PC에서 실행(gilmok.exe). caddy validate / reload 명령을 직접 실행',
+        { value: 'docker', icon: 'box', label: 'Docker 컨테이너', desc: 'Caddy가 Docker에서 실행됩니다. (권장)' },
+        { value: 'api', icon: 'host', label: 'PC에 설치 — 길목은 Docker', desc: 'Windows 등에 직접 설치한 Caddy를 길목(관리 API)으로 제어합니다.' },
+        { value: 'native', icon: 'server', label: 'PC에 설치 — 길목도 같은 PC', desc: '길목을 Docker 없이 같은 PC에서 실행합니다. (caddy.exe 직접 실행)',
           disabled: !!(S.state.security && S.state.security.selfName) && settings().caddyMode !== 'native',
-          disabledWhy: S.state.security && S.state.security.selfName ? `길목이 지금 Docker(${S.state.security.selfName}) 안에서 실행 중이라 고를 수 없습니다` : '' },
+          disabledWhy: S.state.security && S.state.security.selfName ? `길목이 Docker(${S.state.security.selfName}) 안에서 실행 중이라 쓸 수 없습니다` : '' },
       ] },
-    { key: 'caddyContainer', label: 'Caddy 컨테이너', mono: true, hint: 'docker ps 에 보이는 이름', picker: 'container' },
-    { key: 'caddyAdmin', label: 'Caddy 관리 API 주소', mono: true, placeholder: 'http://host.docker.internal:2019', hint: '길목에서 접속할 수 있는 주소' },
-    { key: 'caddyBin', label: 'caddy 실행 파일', mono: true, placeholder: 'C:\\Caddy\\caddy.exe', hint: 'PATH에 있으면 caddy' },
-    { key: 'caddyLogFile', label: '접근 로그 파일 — Caddy가 쓰는 위치', mono: true, placeholder: 'C:/Caddy/logs/access.log', hint: '정하면 길목이 사이트마다 이 파일로 접근 로그를 남기게 하고(적용 필요, 50MB마다 교체·3개 보관), 그 파일을 읽어 대시보드·로그를 채웁니다. 비우면 요청 통계 없음' },
-    { key: 'caddyLogRead', label: '접근 로그 파일 — 길목이 보는 위치', mono: true, placeholder: '/stacks/caddy-logs/access.log', hint: '로그 폴더를 길목 컨테이너에 마운트한 경로 (예: compose volumes에 C:/Caddy/logs:/stacks/caddy-logs:ro)' },
-    { key: 'caddyfilePath', label: 'Caddyfile 경로 — 길목이 보는 위치', mono: true, picker: 'caddyfile', hint: '길목이 읽고 쓰는 파일 (예: /stacks/caddy/Caddyfile)' },
-    { key: 'caddyfileInCtr', label: 'Caddyfile 경로 — Caddy 컨테이너 안', mono: true, hint: 'caddy reload 가 읽는 파일 (보통 /etc/caddy/Caddyfile)' },
-  ], { actions: [conn.btn], extra: modeHelp, onSaved: () => conn.run(true) });
+    { key: 'caddyContainer', label: 'Caddy 컨테이너', mono: true, hint: 'Docker에서 실행 중인 Caddy 컨테이너를 선택합니다.' },
+    { key: 'caddyAdmin', label: '관리 API 주소', mono: true, placeholder: 'http://host.docker.internal:2019', hint: '길목에서 접속할 수 있는 Caddy 관리 API 주소입니다.' },
+    { key: 'caddyBin', label: 'caddy 실행 파일', mono: true, placeholder: 'C:\\Caddy\\caddy.exe', hint: 'PATH에 있으면 caddy 만 적어도 됩니다.' },
+    { key: 'caddyLogFile', label: 'Caddy가 쓰는 위치', mono: true, placeholder: 'C:/Caddy/logs/access.log', hint: '사이트마다 이 파일에 접근 로그를 남깁니다 (적용 필요, 50MB마다 교체·3개 보관). 비우면 요청 통계가 없습니다.' },
+    { key: 'caddyLogRead', label: '길목이 보는 위치', mono: true, placeholder: '/stacks/caddy-logs/access.log', hint: '같은 로그 폴더를 길목 컨테이너에 마운트한 경로입니다.' },
+    { key: 'caddyfilePath', label: '길목에서 접근하는 Caddyfile 경로', mono: true, picker: 'caddyfile', hint: '길목이 읽고 쓰는 구성 파일입니다. (예: /stacks/caddy/Caddyfile)' },
+    { key: 'caddyfileInCtr', label: 'Caddy 컨테이너 내부 Caddyfile 경로', mono: true, hint: 'Caddy가 실제로 읽는 구성 파일입니다. (보통 /etc/caddy/Caddyfile)' },
+  ], { grid: false, extra: modeHelp, onSaved: () => { if (bar) bar.saved(); conn.run(true); } });
+  let connPage;
   {
     const inp = connForm.inputs;
+    const fld = (k) => inp[k].closest('.field');
+    cxModeCards(fld('caddyMode'), 3);
+    // container: typed or picked (list + refresh), label on the left
+    cxRowPanel(fld('caddyContainer'), cxContainerInput(inp.caddyContainer));
+    cxRowPanel(fld('caddyAdmin'));
+    cxRowPanel(fld('caddyBin'));
+    // Caddyfile: 「경로 자동 탐색」 (the container's mounts), 「Caddyfile 가져오기…」, 「직접 수정」 next to the title
+    const loc = ctrLocator('caddy', inp.caddyContainer, { caddyfilePath: inp.caddyfilePath, caddyfileInCtr: inp.caddyfileInCtr });
+    const locBtnRow = loc.el.firstElementChild;
+    if (locBtnRow) locBtnRow.remove();
+    const btnFind = h('button', { type: 'button', class: 'btn' }, icon('search'), '경로 자동 탐색');
+    btnFind.disabled = !can('system');
+    btnFind.addEventListener('click', () => busy(btnFind, () => loc.run(false)));
+    const btnImport = fld('caddyfilePath').querySelector('.fp-btn');
+    if (btnImport) btnImport.className = 'btn';
+    const btnEdit = h('button', { type: 'button', class: 'btn', 'aria-pressed': 'false' }, icon('pencil'), '직접 수정');
+    cxFieldBox(fld('caddyfilePath'));
+    cxFieldBox(fld('caddyfileInCtr'));
+    cxFieldBox(fld('caddyLogFile'), 'filetext');
+    cxFieldBox(fld('caddyLogRead'), 'filetext');
+
+    const secStatus = h('section', { class: 'cx-sec cx-sec-status' }, conn.box);
+    const secMode = cxSec('실행 환경', 'Caddy가 실행되는 위치를 선택하세요.', null, fld('caddyMode'), modeHelp);
+    const secTarget = cxSec('컨테이너 설정', 'Caddy 컨테이너의 관리 방식을 선택하고 연결 정보를 설정합니다.', null,
+      fld('caddyContainer'), fld('caddyAdmin'), fld('caddyBin'));
+    const secFile = cxSec('Caddyfile 설정', 'Caddy의 구성 파일 경로를 지정합니다.', [btnFind, btnImport, btnEdit],
+      loc.el, cxFieldRow(fld('caddyfilePath'), fld('caddyfileInCtr')));
+    const secLog = cxSec('접근 로그', 'Caddy가 Docker 밖에 있을 때 대시보드 요청 통계에 씁니다.', null, cxFieldRow(fld('caddyLogFile'), fld('caddyLogRead')));
+    const secAdv = h('details', { class: 'cx-adv' },
+      h('summary', null, icon('chevron'), '고급 설정 및 연결 대상 정보'),
+      h('div', { class: 'cx-adv-body' },
+        h('div', null, h('h4', null, '연결 대상 정보'), targetInfo),
+        h('div', null, h('h4', null, '「PC에 설치」 두 가지의 차이'),
+          h('p', { class: 'cx-help' }, '길목이 Docker 안에 있으면 PC의 프로그램을 직접 실행할 수 없어 Caddy 관리 API(HTTP :2019)로 연결합니다. 길목도 PC에서 실행(gilmok.exe)하면 caddy 명령을 직접 부릅니다.'))));
+    cxMount(connForm, [secStatus, secMode, secTarget, secFile, secLog, secAdv]);
+    caddySrc = connSource('caddy', connForm, {
+      modeKey: 'caddyMode', isDocker: (m) => m === 'docker', ctrKey: 'caddyContainer', label: 'Caddy',
+      inline: true, hideInManaged: ['caddyContainer'], noUnlockRow: true, existingFirst: true,
+      managedKeys: ['caddyContainer', 'caddyfilePath', 'caddyfileInCtr'], autoKeys: ['caddyfilePath', 'caddyfileInCtr'],
+      managedExtra: () => {
+        const b = h('button', { type: 'button', class: 'btn' }, icon('download'), '기존 Caddyfile 가져오기…');
+        b.disabled = !can('config');
+        b.addEventListener('click', () => openCaddyImport(() => renderPanel()));
+        return h('div', { class: 'cx-actions' }, b, h('span', { class: 'cx-help' }, '쓰던 Caddy의 사이트를 서비스 목록으로 가져옵니다.'));
+      },
+      onChanged: () => conn.run(true),
+      onApply: ({ managed, docker, unlocked }) => {
+        // 「직접 수정」 only for an existing container (paths come from its mounts); 경로 자동 탐색 likewise
+        btnEdit.disabled = !docker || managed;
+        btnEdit.setAttribute('aria-pressed', String(!!unlocked));
+        btnEdit.lastChild.textContent = unlocked ? '수정 잠그기' : '직접 수정';
+        btnFind.disabled = !can('system') || !docker || managed;
+      },
+    });
+    btnEdit.addEventListener('click', () => caddySrc.toggleUnlock());
+    // the 「기존 / 길목 설치」 switch sits on the right of the section title; what it shows goes in the body
+    if (caddySrc.seg) secTarget.actions.append(caddySrc.seg);
+    secTarget.body.prepend(caddySrc.el);
+    bar = cxActionBar(connForm, conn);
     const show = () => {
       const m = inp.caddyMode.value;
       const vis = { caddyContainer: m === 'docker', caddyfileInCtr: m === 'docker', caddyAdmin: m === 'api', caddyBin: m === 'native', caddyLogFile: m !== 'docker', caddyLogRead: m === 'api' };
       for (const [k, v] of Object.entries(vis)) inp[k].closest('.field').hidden = !v;
-      fill(modeHelp, m === 'api' ? callout('', h('b', null, '관리 API 연결 (Windows native Caddy 등)'),
-        h('ol', { class: 'flow' },
-          h('li', null, 'Caddyfile 전역 옵션(기본 골격)에 ', h('code', null, 'admin 0.0.0.0:2019 { origins host.docker.internal:2019 }'), ' 를 넣고 Caddy를 다시 시작'),
+      secLog.hidden = m === 'docker';
+      secTarget.titleEl.textContent = m === 'docker' ? '컨테이너 설정' : m === 'api' ? '관리 API' : '실행 파일';
+      secTarget.querySelector('.cx-sec-title p').textContent = m === 'docker' ? 'Caddy 컨테이너의 관리 방식을 선택하고 연결 정보를 설정합니다.'
+        : m === 'api' ? '길목이 Caddy 관리 API로 검증하고 적용합니다.' : '길목이 같은 PC의 caddy 명령으로 검증하고 적용합니다.';
+      secTarget.actions.hidden = m !== 'docker';
+      fill(modeHelp, m === 'api' ? h('div', { class: 'cx-note' }, h('b', null, '관리 API 연결 준비'),
+        h('ol', null,
+          h('li', null, '기본 골격의 전역 옵션에 ', h('code', null, 'admin 0.0.0.0:2019 { origins host.docker.internal:2019 }'), ' 를 넣고 Caddy를 다시 시작'),
           h('li', null, 'Windows 방화벽에서 TCP 2019는 Docker(WSL) 대역만 허용 — 관리 API는 Caddy 전체를 바꿀 수 있습니다'),
-          h('li', null, 'Caddyfile이 있는 폴더를 길목 컨테이너에 마운트하고, 위의 「길목이 보는 위치」에 그 경로를 적기'),
-          h('li', null, '대시보드 요청 통계를 보려면: Caddy 로그 폴더도 길목 컨테이너에 마운트하고, 「접근 로그 파일」 두 칸(Caddy가 쓰는 위치 / 길목이 보는 위치)을 적은 뒤 적용')),
-        h('span', { class: 'small' }, '검증은 /adapt, 적용은 /load(실패하면 Caddy가 이전 설정 유지). Caddy 재시작·업데이트는 길목이 하지 않습니다 — Caddy를 설치한 방식(서비스 관리자 등)으로 하세요.'))
-        : m === 'native' ? callout('', h('b', null, '같은 PC의 caddy 실행 파일'), h('span', null, '길목을 Docker가 아니라 같은 PC에서 직접 실행할 때 씁니다(gilmok.exe). caddy validate / caddy reload 를 직접 호출합니다. 대시보드 요청 통계는 「접근 로그 파일」을 적고 적용하면 모입니다. Caddy 재시작·업데이트는 길목이 하지 않습니다.'))
+          h('li', null, 'Caddyfile 폴더(와 로그 폴더)를 길목 컨테이너에 마운트하고 아래 경로를 적기')),
+        h('p', { class: 'cx-help' }, '검증은 /adapt, 적용은 /load(실패하면 Caddy가 이전 설정 유지). Caddy 재시작·업데이트는 길목이 하지 않습니다.'))
+        : m === 'native' ? h('div', { class: 'cx-note' }, h('p', { class: 'cx-help' }, 'caddy validate / caddy reload 를 직접 호출합니다. 요청 통계는 「접근 로그」를 적고 적용하면 모입니다. Caddy 재시작·업데이트는 길목이 하지 않습니다.'))
           : null);
+      caddySrc.apply();
     };
     inp.caddyMode.addEventListener('change', show);
     show();
+    connPage = h('div', { class: 'cx-page' }, connForm, bar.el);
   }
 
   const listenForm = settingsForm([
@@ -2529,7 +2901,7 @@ function renderCaddy(panel) {
   const baseImport = h('button', { type: 'button', class: 'btn' }, icon('download'), '현재 Caddyfile에서 가져오기…');
   baseImport.addEventListener('click', () => runImport(baseImport));
   const baseForm = settingsForm([
-    { key: 'caddyBase', type: 'code', label: '전역 옵션 + 스니펫', hintGeneric: true, rows: 22, hint: `{ } 전역 블록과 스니펫(예: ${[use('cloudflare') ? '(cf_only)' : null, use('authelia') ? '(authelia)' : null].filter(Boolean).join(', ') || '(공통 헤더)'}). 서비스 사이트 블록은 이 아래에 자동으로 붙습니다.` },
+    { key: 'caddyBase', type: 'code', lang: 'caddyfile', label: '전역 옵션 + 스니펫', hintGeneric: true, rows: 22, hint: `{ } 전역 블록과 스니펫(예: ${[use('cloudflare') ? '(cf_only)' : null, use('authelia') ? '(authelia)' : null].filter(Boolean).join(', ') || '(공통 헤더)'}). 서비스 사이트 블록은 이 아래에 자동으로 붙습니다.` },
   ], {
     grid: false, actions: [baseImport],
     validate: (p) => (p.caddyBase.split('{').length !== p.caddyBase.split('}').length ? '중괄호 { } 개수가 맞지 않습니다' : ''),
@@ -2540,26 +2912,30 @@ function renderCaddy(panel) {
 
   L = stepsLayout(panel, {
     title: 'Caddy',
-    lead: '리버스 프록시. 연결 → 사이트 → 전역 설정 → 보호 → 검증 순서입니다. 사이트는 「리버스 프록시」(또는 서비스 탭)에서 추가·수정·삭제하고, 엑셀로 한 번에 올릴 수도 있습니다.',
+    console: {
+      subtitle: '리버스 프록시 및 인증 게이트웨이',
+      icons: { conn: 'link', sites: 'layers', validate: 'shieldcheck', settings: 'gear', wafmon: 'filetext', update: 'package' },
+    },
+    lead: '리버스 프록시. 연결 → 사이트 → 검증 순서로 확인하세요. 전역 옵션·기본 골격·포트·공격 차단은 아래 「Caddy 설정」에서 언제든 정합니다. 사이트는 「리버스 프록시」(또는 서비스 탭)에서 추가·수정·삭제하고, 엑셀로 한 번에 올릴 수도 있습니다.',
     steps: [
-      { id: 'conn', title: 'Caddy 연결', desc: 'Docker 컨테이너 / 관리 API / 로컬 실행 파일 중 하나로 연결하고, Caddyfile에 접근할 수 있는지 확인합니다.', state: 'wait',
-        body: h('div', { class: 'stack' }, typeof stackCard === 'function' ? stackCard('caddy', () => conn.run(true)) : null, conn.box, h('hr', { class: 'sep' }), connForm) },
+      { id: 'conn', title: 'Caddy 연결', desc: 'Caddy의 실행 환경과 구성 파일을 설정하고, 연결 상태를 확인합니다.', state: 'wait',
+        body: connPage, flat: true },
       proxySitesStep(),
-      { id: 'global', title: '전역 설정', desc: '모든 사이트에 공통인 부분 — 들어오는 포트와 Caddyfile 기본 골격(전역 옵션·스니펫).', children: [
+      { id: 'validate', title: '생성 결과 검증', desc: `기본 골격 + 서비스 ${sites.length}개로 만든 Caddyfile을 Caddy 컨테이너 안에서 검증합니다. 파일은 바꾸지 않습니다.`,
+        state: S.validated.caddy ? (S.validated.caddy.ok ? 'ok' : 'fail') : 'todo', stateText: S.validated.caddy ? (S.validated.caddy.ok ? '검증 통과' : '검증 실패') : '',
+        body: val.body },
+      { id: 'settings', title: 'Caddy 설정', aside: true, desc: 'Caddy 자체 설정 — 전역 옵션, 기본 골격(전역 옵션·스니펫), 들어오는 포트, 공격·국가 차단(기본 차단·WAF). 저장하면 「적용 대기」에 들어가고 「적용」할 때 Caddy가 다시 읽습니다.', children: [
+        { id: 'copts', title: '전역 옵션', desc: '인증서·HTTPS·서버 시간 제한·로그 같은 Caddy 전역 옵션을 항목별로 정합니다. 저장하면 Caddy로 검증한 뒤 「적용 대기」에 들어갑니다.', state: 'opt',
+          body: typeof caddyOptionsPanel === 'function' ? caddyOptionsPanel((n) => L && L.set('copts', n > 0 ? 'warn' : 'opt', n > 0 ? `저장 안 한 변경 ${n}개` : '')) : null },
         { id: 'base', title: '기본 골격', desc: '전역 옵션과 스니펫. Caddy 이미지 업데이트·서비스 변경과 독립적으로 관리합니다.', state: st.caddyBase ? 'ok' : 'todo', stateText: st.caddyBase ? '설정됨' : '비어 있음',
           body: baseForm },
         { id: 'listen', title: '포트', desc: privOn() ? `공개 사이트(:443)와 ${privName()} 사이트가 들어오는 포트입니다.` : '공개 사이트가 들어오는 포트(:443)입니다.', state: 'ok', stateText: privOn() ? `:443 / :${st.tailscalePort || 8443}` : ':443',
           body: listenForm },
-      ] },
-      { id: 'protect', title: '보호 (기본 차단 · WAF · 국가)', desc: 'Caddy에서 공격 요청과 허용하지 않은 국가를 막습니다. 공통 규칙을 정하고, 사이트마다 켜고 끕니다.', children: [
         { ...guardStep(), title: '기본 차단' },
         { ...wafEngineStep(), title: 'WAF 엔진' },
         { ...wafServicesStep(), title: '사이트별 적용' },
         typeof geoBlockStep === 'function' ? geoBlockStep() : null,
       ] },
-      { id: 'validate', title: '생성 결과 검증', desc: `기본 골격 + 서비스 ${sites.length}개로 만든 Caddyfile을 Caddy 컨테이너 안에서 검증합니다. 파일은 바꾸지 않습니다.`,
-        state: S.validated.caddy ? (S.validated.caddy.ok ? 'ok' : 'fail') : 'todo', stateText: S.validated.caddy ? (S.validated.caddy.ok ? '검증 통과' : '검증 실패') : '',
-        body: val.body },
       { id: 'wafmon', title: '차단 기록 · 시험', aside: true, desc: '막힌 요청을 확인해 오탐을 예외로 돌리고, 실제로 막히는지 시험합니다.', children: [
         { ...wafEventsStep(), title: '차단 기록' },
         { ...wafTestStep(), title: '시험 요청' },
@@ -2673,36 +3049,97 @@ function renderAuthelia(panel) {
   const guarded = S.state.services.filter((s) => s.enabled && !s.dnsOnly && s.authelia && s.authelia.enabled);
   let L;
 
-  const conn = connectionBlock('authelia', (r) => L.set('conn', r.status || 'fail', checkStateText(r)));
+  // ---- 연결: the console page, the same layout as Caddy › 연결
+  const targetInfo = h('div');
+  let bar = null;
+  const conn = connectionBlock('authelia', (r) => { L.set('conn', r.status || 'fail', checkStateText(r)); if (bar) bar.result(r); },
+    { render: (res, rerun) => cxStatusPanel('authelia', res, rerun, { what: 'Authelia', slot: targetInfo }) });
+  let authSrc = null;
   const authHelp = h('div');
   const connForm = settingsForm([
-    { key: 'autheliaMode', type: 'choice', label: 'Authelia 위치',
+    { key: 'autheliaMode', type: 'choice', label: '실행 환경',
       options: [
-        { value: '', icon: 'box', label: 'Docker 컨테이너', desc: '길목이 docker exec로 검증하고, 적용할 때 다시 시작해 정상 시작을 확인합니다. 실패하면 자동으로 되돌립니다' },
-        { value: 'external', icon: 'host', label: 'Docker 밖 (PC·다른 서버)', desc: '길목은 설정 파일만 고칩니다. 다시 시작은 직접 하고, 길목이 Authelia 주소로 정상인지 확인합니다' },
+        { value: '', icon: 'box', label: 'Docker 컨테이너', desc: '길목이 검증하고, 재시작한 뒤 정상 시작을 확인합니다. (권장)' },
+        { value: 'external', icon: 'host', label: 'Docker 밖 (PC·다른 서버)', desc: '길목은 파일만 고칩니다. 재시작은 직접 합니다.' },
       ] },
-    { key: 'autheliaContainer', label: 'Authelia 컨테이너', mono: true, hint: 'docker ps 에 보이는 이름', picker: 'container' },
-    { key: 'autheliaURL', label: 'Authelia 주소 — 상태 확인용', mono: true, placeholder: 'http://host.docker.internal:9091', hint: '길목에서 접속할 수 있는 주소. 다시 시작한 뒤 /api/health 로 정상인지 확인합니다' },
-    { key: 'autheliaConfig', label: 'configuration.yml — 길목이 보는 위치', mono: true, picker: 'file' },
-    { key: 'autheliaUsers', label: 'users_database.yml — 길목이 보는 위치', mono: true, picker: 'file' },
-    { key: 'autheliaCtrDir', label: 'config 폴더 — Authelia 컨테이너 안', mono: true, hint: '검증용 후보 파일을 이 폴더 기준으로 읽습니다 (보통 /config)' },
-    { key: 'autheliaLogFile', label: 'Authelia 로그 파일 — 길목이 보는 위치 (선택)', mono: true, placeholder: '/stacks/authelia-logs/authelia.log', hint: '로그인 실패 같은 보안 이벤트를 모읍니다. Authelia의 log.file_path 로 쓰는 파일' },
-  ], { actions: [conn.btn], extra: authHelp, onSaved: () => conn.run(true) });
+    { key: 'autheliaContainer', label: 'Authelia 컨테이너', mono: true, hint: 'Docker에서 실행 중인 Authelia 컨테이너를 선택합니다.' },
+    { key: 'autheliaURL', label: '상태 확인 주소', mono: true, placeholder: 'http://host.docker.internal:9091', hint: '다시 시작한 뒤 /api/health 로 정상인지 확인합니다.' },
+    { key: 'autheliaConfig', label: 'configuration.yml 경로', mono: true, picker: 'file', hint: '길목에서 보이는 위치입니다.' },
+    { key: 'autheliaUsers', label: 'users_database.yml 경로', mono: true, picker: 'file', hint: '길목에서 보이는 위치입니다.' },
+    { key: 'autheliaCtrDir', label: '컨테이너 안 설정 폴더', mono: true, hint: '검증할 때 쓰는 같은 폴더 (보통 /config)' },
+    { key: 'autheliaLogFile', label: '로그 파일 (선택)', mono: true, placeholder: '/stacks/authelia-logs/authelia.log', hint: 'log.file_path 파일을 길목에서 보는 경로 — 로그인 실패 같은 보안 이벤트를 모읍니다.' },
+  ], { grid: false, extra: authHelp, onSaved: () => { if (bar) bar.saved(); conn.run(true); } });
+  let connection;
   {
     const inp = connForm.inputs;
+    const fld = (k) => inp[k].closest('.field');
+    cxModeCards(fld('autheliaMode'), 2);
+    cxRowPanel(fld('autheliaContainer'), cxContainerInput(inp.autheliaContainer));
+    cxRowPanel(fld('autheliaURL'));
+    const loc = ctrLocator('authelia', inp.autheliaContainer, { autheliaConfig: inp.autheliaConfig, autheliaUsers: inp.autheliaUsers, autheliaCtrDir: inp.autheliaCtrDir });
+    const locBtnRow = loc.el.firstElementChild;
+    if (locBtnRow) locBtnRow.remove();
+    const btnFind = h('button', { type: 'button', class: 'btn' }, icon('search'), '경로 자동 탐색');
+    btnFind.addEventListener('click', () => busy(btnFind, () => loc.run(false)));
+    const btnImport = h('button', { type: 'button', class: 'btn' }, icon('download'), '설정 가져오기…');
+    btnImport.disabled = !can('system') && !can('authelia_users');
+    btnImport.addEventListener('click', () => openAutheliaImport(() => { conn.run(true); renderPanel(); }));
+    const btnEdit = h('button', { type: 'button', class: 'btn', 'aria-pressed': 'false' }, icon('pencil'), '직접 수정');
+    for (const k of ['autheliaConfig', 'autheliaUsers']) cxFieldBox(fld(k), 'filetext');
+    cxFieldBox(fld('autheliaCtrDir'));
+    cxFieldBox(fld('autheliaLogFile'), 'filetext');
+    // the two files themselves, on screen (secrets stay masked)
+    const edits = ['config', 'users'].map((which) => {
+      const b = h('button', { type: 'button', class: 'btn sm' }, icon('code'), which === 'config' ? 'configuration.yml 편집…' : 'users_database.yml 편집…');
+      b.disabled = !can(which === 'config' ? 'system' : 'authelia_users') || !settings()[which === 'config' ? 'autheliaConfig' : 'autheliaUsers'];
+      if (b.disabled) b.title = '저장된 경로와 권한이 필요합니다';
+      b.addEventListener('click', () => openAutheliaFileEditor(which, () => conn.run(true)));
+      return b;
+    });
+    const secStatus = h('section', { class: 'cx-sec cx-sec-status' }, conn.box);
+    const secMode = cxSec('실행 환경', 'Authelia가 실행되는 위치를 선택하세요.', null, fld('autheliaMode'), authHelp);
+    const secTarget = cxSec('컨테이너 설정', 'Authelia 컨테이너의 관리 방식을 선택하고 연결 정보를 설정합니다.', null, fld('autheliaContainer'), fld('autheliaURL'));
+    const secFile = cxSec('설정 파일', '적용할 때 길목이 자동으로 바꾸는 것은 접근 정책(access_control)과 사용자뿐입니다. 파일 직접 편집과 설정 가져오기는 직접 저장할 때만 반영됩니다.', [btnFind, btnImport, btnEdit],
+      loc.el, cxFieldRow(fld('autheliaConfig'), fld('autheliaUsers')), cxFieldRow(fld('autheliaCtrDir'), fld('autheliaLogFile')),
+      h('div', { class: 'cx-actions' }, h('span', { class: 'cx-help' }, '파일 열어 편집:'), edits));
+    const secAdv = h('details', { class: 'cx-adv' },
+      h('summary', null, icon('chevron'), '고급 설정 및 연결 대상 정보'),
+      h('div', { class: 'cx-adv-body' }, h('div', null, h('h4', null, '연결 대상 정보'), targetInfo)));
+    cxMount(connForm, [secStatus, secMode, secTarget, secFile, secAdv]);
+    authSrc = connSource('authelia', connForm, {
+      modeKey: 'autheliaMode', isDocker: (m) => m !== 'external', ctrKey: 'autheliaContainer', label: 'Authelia',
+      inline: true, hideInManaged: ['autheliaContainer'], noUnlockRow: true, existingFirst: true,
+      managedKeys: ['autheliaContainer', 'autheliaConfig', 'autheliaUsers', 'autheliaCtrDir'], autoKeys: ['autheliaConfig', 'autheliaUsers', 'autheliaCtrDir'],
+      onChanged: () => conn.run(true),
+      onApply: ({ managed, docker, unlocked }) => {
+        btnEdit.disabled = !docker || managed;
+        btnEdit.setAttribute('aria-pressed', String(!!unlocked));
+        btnEdit.lastChild.textContent = unlocked ? '수정 잠그기' : '직접 수정';
+        btnFind.disabled = !can('system') || !docker || managed;
+      },
+    });
+    btnEdit.addEventListener('click', () => authSrc.toggleUnlock());
+    if (authSrc.seg) secTarget.actions.append(authSrc.seg);
+    secTarget.body.prepend(authSrc.el);
+    bar = cxActionBar(connForm, conn);
     const show = () => {
       const ext = inp.autheliaMode.value === 'external';
-      for (const k of ['autheliaContainer', 'autheliaCtrDir']) inp[k].closest('.field').hidden = ext;
-      for (const k of ['autheliaURL', 'autheliaLogFile']) inp[k].closest('.field').hidden = !ext;
-      fill(authHelp, ext ? callout('', h('b', null, 'Docker 밖 Authelia'),
-        h('ol', { class: 'flow' },
-          h('li', null, 'Authelia의 config 폴더를 길목이 읽고 쓸 수 있게 하고(길목이 Docker면 그 폴더를 마운트), 위의 두 파일 경로를 적기'),
-          h('li', null, '접근 정책을 적용하면 길목이 configuration.yml의 access_control만 고치고 「Authelia 재시작 필요」를 띄웁니다 — Authelia를 다시 시작한 뒤 거기서 「다시 시작했어요」를 누르면 정상인지 확인하고, 시작하지 못하면 이전 파일로 되돌릴 수 있습니다'),
-          h('li', null, '사용자 변경은 configuration.yml의 ', h('code', null, 'authentication_backend.file.watch: true'), ' 를 켜 두면 다시 시작 없이 바로 반영됩니다')),
-        h('span', { class: 'small' }, '길목에는 Authelia 실행 파일이 없어 검증은 YAML 문법과 access_control 구조까지만 합니다.')) : null);
+      for (const k of ['autheliaContainer', 'autheliaCtrDir']) fld(k).hidden = ext;
+      for (const k of ['autheliaURL', 'autheliaLogFile']) fld(k).hidden = !ext;
+      secTarget.titleEl.textContent = ext ? '상태 확인' : '컨테이너 설정';
+      secTarget.querySelector('.cx-sec-title p').textContent = ext ? '다시 시작한 뒤 길목이 정상인지 확인할 주소입니다.' : 'Authelia 컨테이너의 관리 방식을 선택하고 연결 정보를 설정합니다.';
+      secTarget.actions.hidden = ext;
+      fill(authHelp, ext ? h('div', { class: 'cx-note' }, h('b', null, 'Docker 밖 Authelia'),
+        h('ol', null,
+          h('li', null, 'Authelia의 config 폴더를 길목이 읽고 쓸 수 있게 하고(길목이 Docker면 마운트), 아래 두 파일 경로를 적기'),
+          h('li', null, '접근 정책을 적용하면 길목이 access_control만 고치고 「Authelia 재시작 필요」를 띄웁니다 — 다시 시작한 뒤 「다시 시작했어요」를 누르면 정상인지 확인하고, 실패하면 되돌릴 수 있습니다'),
+          h('li', null, h('code', null, 'authentication_backend.file.watch: true'), ' 를 켜 두면 사용자 변경은 재시작 없이 반영됩니다')),
+        h('p', { class: 'cx-help' }, '길목에는 Authelia 실행 파일이 없어 검증은 YAML 문법과 access_control 구조까지만 합니다.')) : null);
+      authSrc.apply();
     };
     inp.autheliaMode.addEventListener('change', show);
     show();
+    connection = h('div', { class: 'cx-page' }, connForm, bar.el);
   }
 
   // per-service rules, editable here (saved into the service — same data as the 서비스 tab)
@@ -2866,15 +3303,19 @@ function renderAuthelia(panel) {
 
   L = stepsLayout(panel, {
     title: 'Authelia',
+    console: { subtitle: '로그인 · 2단계 인증', icons: { conn: 'link', policy: 'shieldcheck', validate: 'checkcircle', options: 'sliders', people: 'user', update: 'package' } },
     lead: '로그인·2단계 인증. 연결 → 접근 정책 → 검증 순서로 확인하세요. 사용자·그룹은 아래 개별 항목에서 언제든 관리합니다. 설정이 바뀌면 적용 때 Authelia가 재시작되고, 실패하면 자동으로 되돌립니다.',
     steps: [
-      { id: 'conn', title: '컨테이너 연결', desc: '설정 파일 읽기·쓰기와 컨테이너가 같은 파일을 보는지 확인합니다.', state: 'wait',
-        body: h('div', { class: 'stack' }, typeof stackCard === 'function' ? stackCard('authelia', () => conn.run(true)) : null, conn.box, h('hr', { class: 'sep' }), connForm) },
+      { id: 'conn', title: 'Authelia 연결', desc: 'Authelia의 실행 환경과 설정 파일을 정하고, 연결 상태를 확인합니다.', state: 'wait',
+        body: connection, flat: true },
       { id: 'policy', title: '접근 정책', desc: '기본 정책과 서비스마다 로그인 요구·정책(1단계/2단계)·허용 그룹을 여기서 바로 정합니다.', state: 'ok', stateText: `${st.defaultPolicy || 'deny'} · 규칙 ${guarded.length}`,
         body: policyForm },
       { id: 'validate', title: '생성 결과 검증', desc: 'access_control을 바꾼 configuration.yml을 Authelia 컨테이너 안에서 검증합니다. 재시작하지 않습니다.',
         state: S.validated.authelia ? (S.validated.authelia.ok ? 'ok' : 'fail') : 'todo', stateText: S.validated.authelia ? (S.validated.authelia.ok ? '검증 통과' : '검증 실패') : '',
         body: val.body },
+      { id: 'options', title: 'Authelia 설정', aside: true, desc: '로그인, 사용자, 알림에 적용할 옵션을 설정합니다.',
+        state: 'opt', stateText: '',
+        body: typeof autheliaOptionsPanel === 'function' ? autheliaOptionsPanel((n) => L && L.set('options', n > 0 ? 'warn' : n < 0 ? 'fail' : 'opt', n > 0 ? `저장 안 한 변경 ${n}개` : n < 0 ? '파일을 읽지 못함' : '')) : null },
       { id: 'people', title: '사용자 · 그룹', aside: true, desc: '로그인할 사람과 그룹. 그룹은 서비스의 「허용 그룹」에서 골라 씁니다.', children: [
         { id: 'users', title: '사용자', desc: 'users_database.yml — 저장하면 바로 Authelia가 재시작됩니다 (적용 버튼과 별개).', state: 'wait',
           body: users },
@@ -2938,7 +3379,8 @@ function usersBlock(onCount) {
 function renderCloudflare(panel) {
   const st = S.state;
   let L;
-  const conn = connectionBlock('cloudflare', (r) => L.set('token', r.status || 'fail', r.status === 'ok' ? '연결됨' : checkStateText(r)));
+  const conn = connectionBlock('cloudflare', (r) => L.set('token', r.status || 'fail', r.status === 'ok' ? '연결됨' : checkStateText(r)),
+    { render: (res, rerun) => cxStatusPanel('cloudflare', res, rerun, { what: 'Cloudflare' }) });
   const tokenCard = cfTokenCard(async () => { if (S.checks) delete S.checks.cloudflare; S.dns = null; await refreshState(); renderPanel(); });
 
 
@@ -2963,10 +3405,11 @@ function renderCloudflare(panel) {
   const s = settings();
   L = stepsLayout(panel, {
     title: 'Cloudflare',
+    console: { subtitle: 'DNS · DDNS · 엣지 보안', icons: { token: 'key', records: 'globe', ddns: 'refresh', edge: 'shield' } },
     lead: `DNS 자동화와 엣지 보안. 레코드는 적용할 때 서비스 설정에 맞춰 생성·수정·삭제됩니다 (앱이 만든 레코드만). 도메인${privOn() ? (use('tailscale') ? '·Tailscale IP' : '·사설 IP') : ''}는 설정 탭 › 도메인에서 정합니다.`,
     steps: [
       { id: 'token', title: 'API 토큰 · 존', desc: st.cfConfigured ? '토큰이 이 도메인을 관리할 수 있는지 확인합니다.' : '먼저 Cloudflare에서 토큰을 만들어 넣으세요.', state: 'wait',
-        body: h('div', { class: 'stack' }, conn.box, h('div', { class: 'row' }, conn.btn), tokenCard) },
+        body: h('div', { class: 'stack' }, h('section', { class: 'cx-sec cx-sec-status' }, conn.box), cxSec('API 토큰', 'Cloudflare에서 만든 토큰을 넣으면 길목이 DNS·WAF 규칙을 관리합니다.', [conn.btn], tokenCard)) },
       { id: 'records', title: 'DNS 레코드', aside: true, desc: '존의 모든 레코드와 서비스 설정의 차이. 서비스와 관계없는 레코드는 여기서 직접 추가·수정·삭제합니다.', state: st.cfConfigured ? 'info' : 'opt', stateText: `앱 관리 ${(st.managedDns || []).length}개`,
         body: records },
       { id: 'ddns', title: 'DDNS Updater', aside: true, desc: '공인 IP(IPv4·IPv6) 변경 감시 (선택).', state: ddnsState(s).state, stateText: ddnsState(s).text,
@@ -3506,6 +3949,7 @@ function renderGilmok(panel) {
   wizBtn.addEventListener('click', openSetupChooser);
   L = stepsLayout(panel, {
     title: '설정',
+    console: { subtitle: '길목 자체의 설정', icons: { components: 'layers', domain: 'globe', import: 'download', ops: 'refresh', people: 'user', notify: 'mail', security: 'lock', lang: 'globe', about: 'info' } },
     lead: [`길목 자체의 설정입니다. ${usedNames().length ? `이 설치는 ${usedNames().join(' · ')}을(를) 씁니다 — 각 탭에서 구성요소를, 서비스 탭에서 사이트를 관리합니다. ` : ''}처음부터 차례로 하려면 `, wizBtn],
     steps,
   });

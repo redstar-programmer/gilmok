@@ -353,6 +353,7 @@ func (a *App) stackPreflight(ctx context.Context, name string, o map[string]stri
 	} else {
 		r.add("name", "컨테이너 이름", "fail", ctr+" 이름의 컨테이너가 이미 있습니다 (길목이 만든 것이 아님) — 다른 이름을 쓰거나 「이미 있는 컨테이너에 연결」을 고르세요")
 	}
+	a.checkSameKind(ctx, r, name, o)
 	used := publishedPorts(ctx)
 	for _, want := range k.ports(a, o) {
 		clash := ""
@@ -599,12 +600,13 @@ func stackEnv(name string) []string { return nil }
 // ---------------------------------------------------------------- API
 
 type stackView struct {
-	Kind      string        `json:"kind"`
-	Label     string        `json:"label"`
-	Record    *ManagedStack `json:"record,omitempty"`
-	State     string        `json:"state,omitempty"` // container state
-	Job       *StackJob     `json:"job,omitempty"`   // last job of this stack
-	DefaultCt string        `json:"defaultContainer"`
+	Kind      string            `json:"kind"`
+	Label     string            `json:"label"`
+	Record    *ManagedStack     `json:"record,omitempty"`
+	State     string            `json:"state,omitempty"` // container state
+	Job       *StackJob         `json:"job,omitempty"`   // last job of this stack
+	DefaultCt string            `json:"defaultContainer"`
+	Settings  map[string]string `json:"settings,omitempty"` // what using this managed stack sets (stack_use.go)
 	// for the dashboard: how the container is doing, and why it is not (from its own log)
 	Restarts  int       `json:"restarts,omitempty"`
 	StartedAt time.Time `json:"startedAt,omitempty"`
@@ -665,7 +667,7 @@ func (a *App) getStacks(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	out := map[string]stackView{}
 	for name, k := range stackKinds {
-		v := stackView{Kind: name, Label: k.Label, Record: d.Stacks[name], DefaultCt: k.DefaultName}
+		v := stackView{Kind: name, Label: k.Label, Record: d.Stacks[name], DefaultCt: k.DefaultName, Settings: managedSettings(name, d.Stacks[name])}
 		if v.Record != nil {
 			v.State, _ = ctrStateOf(ctx, v.Record.Container)
 			stackDetail(ctx, &v)

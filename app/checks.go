@@ -227,7 +227,7 @@ func (a *App) checkCaddy() CheckResult {
 				}
 			}
 			if proxied > 0 && !reCertConfigured.MatchString(string(b)) {
-				r.add("acme", "인증서 발급 방식", "fail", fmt.Sprintf("Proxied 사이트 %d개의 인증서를 받을 수 없습니다 — Cloudflare를 거치면 HTTP 인증이 막혀 525가 납니다. Caddy 탭 › 전역 설정 › 기본 골격의 전역 옵션에 acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN} 를 넣고 적용하세요 (Caddy 컨테이너에 CLOUDFLARE_API_TOKEN 필요)", proxied))
+				r.add("acme", "인증서 발급 방식", "fail", fmt.Sprintf("Proxied 사이트 %d개의 인증서를 받을 수 없습니다 — Cloudflare를 거치면 HTTP 인증이 막혀 525가 납니다. Caddy 탭 › Caddy 설정 › 기본 골격의 전역 옵션에 acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN} 를 넣고 적용하세요 (Caddy 컨테이너에 CLOUDFLARE_API_TOKEN 필요)", proxied))
 			} else if proxied > 0 {
 				r.add("acme", "인증서 발급 방식", "ok", "DNS 인증 또는 인증서 파일")
 			}

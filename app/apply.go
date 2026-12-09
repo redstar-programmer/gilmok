@@ -701,5 +701,5 @@ func caddyGenDataCA(d Data, ca string) (Data, []string) {
 var reSnippetDef = regexp.MustCompile(`(?m)^\s*\(([^)\s]+)\)\s*\{`)
 
 func mtlsHeldText(held []string) string {
-	return fmt.Sprintf("사이트 %d개 보류: %s — 이 사이트만 이번 적용에서 뺐습니다(나머지는 적용). mTLS CA는 Caddy 탭 › 연결의 「mTLS CA…」, 스니펫은 Caddy 탭 › 전역 설정 › 기본 골격에서 채운 뒤 다시 적용하세요", len(held), strings.Join(held, ", "))
+	return fmt.Sprintf("사이트 %d개 보류: %s — 이 사이트만 이번 적용에서 뺐습니다(나머지는 적용). mTLS CA는 Caddy 탭 › 연결의 「mTLS CA…」, 스니펫은 Caddy 탭 › Caddy 설정 › 기본 골격에서 채운 뒤 다시 적용하세요", len(held), strings.Join(held, ", "))
 }

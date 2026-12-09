@@ -33,6 +33,17 @@ type SetupDetect struct {
 	CSKey      bool                `json:"csKey"`      // a CrowdSec bouncer key is available
 	CaddyToken bool                `json:"caddyToken"` // the suggested Caddy container has a Cloudflare token (value never sent)
 	SelfName   string              `json:"selfName"`
+	Mount      []string            `json:"mount,omitempty"` // host folders of the picked containers Gilmok does not see yet
+}
+
+func without(list []string, v string) []string {
+	out := list[:0:0]
+	for _, x := range list {
+		if x != v {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 // stacksRoot: where the deploy compose mounts the other stacks (overridable for tests).
@@ -61,17 +72,7 @@ func (a *App) setupDetect(parent context.Context) SetupDetect {
 			if json.Unmarshal([]byte(strings.TrimSpace(l)), &c) != nil || c.Names == "" || c.Names == d.SelfName {
 				continue
 			}
-			img := strings.ToLower(c.Image)
-			kind := ""
-			switch {
-			case strings.Contains(img, "authelia"):
-				kind = "authelia"
-			case strings.Contains(img, "crowdsec"):
-				kind = "crowdsec"
-			case strings.Contains(img, "caddy"):
-				kind = "caddy"
-			}
-			if kind != "" {
+			if kind := kindOfImage(c.Image); kind != "" {
 				found[kind] = append(found[kind], ctr{c.Names, c.State})
 			}
 		}
@@ -127,6 +128,30 @@ func (a *App) setupDetect(parent context.Context) SetupDetect {
 	if csCtr != "" {
 		sg["crowdsecLapi"] = "http://" + csCtr + ":8080"
 	}
+	// the chosen container's own mounts say where its files are (locate.go) — ahead of the folder search
+	for kind, c := range map[string]string{"caddy": caddyCtr, "authelia": authCtr} {
+		if c == "" {
+			continue
+		}
+		loc, err := a.locateFiles(ctx, kind, c)
+		if err != nil {
+			continue
+		}
+		for k, v := range loc.Settings {
+			if k == "caddyfilePath" || k == "autheliaConfig" || k == "autheliaUsers" {
+				fk := map[string]string{"caddyfilePath": "caddyfile"}[k]
+				if fk == "" {
+					fk = k
+				}
+				out.Files[fk] = append([]string{v}, without(out.Files[fk], v)...)
+			} else {
+				sg[k] = v
+			}
+		}
+		if len(loc.Mount) > 0 {
+			out.Mount = append(out.Mount, loc.Mount...)
+		}
+	}
 	cf := pick("caddyfilePath", out.Files["caddyfile"])
 	ac := pick("autheliaConfig", out.Files["autheliaConfig"])
 	// the users file that sits next to the chosen configuration.yml
@@ -134,6 +159,7 @@ func (a *App) setupDetect(parent context.Context) SetupDetect {
 		for _, u := range out.Files["autheliaUsers"] {
 			if filepath.Dir(u) == filepath.Dir(ac) {
 				sg["autheliaUsers"] = u
+				break
 			}
 		}
 	}

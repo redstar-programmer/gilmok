@@ -29,6 +29,9 @@
 <script src="access.js" defer></script>
 <script src="accounts.js" defer></script>
 <script src="extras.js" defer></script>
+<script src="autheliaopts.js" defer></script>
+<script src="caddyopts.js" defer></script>
+<script src="consoleui.js" defer></script>
 </head>
 <body>
 <div class="backdrop" aria-hidden="true"></div>
@@ -66,11 +69,21 @@
 
 <!-- 앱 -->
 <div id="app" class="app" hidden>
-  <header class="topbar glass">
+  <header class="topbar">
     <div class="brand">
       <span class="logo" aria-hidden="true"></span>
       <span>길목</span> <span class="brand-en">Gilmok</span> <span class="brand-ver" id="brand-ver" translate="no"></span>
     </div>
+    <nav class="tabs" role="tablist" aria-label="메뉴" id="tabs">
+      <button role="tab" id="tab-dashboard" aria-controls="panel" data-tab="dashboard">대시보드</button>
+      <button role="tab" id="tab-services" aria-controls="panel" data-tab="services">서비스</button>
+      <button role="tab" id="tab-caddy" aria-controls="panel" data-tab="caddy">Caddy</button>
+      <button role="tab" id="tab-authelia" aria-controls="panel" data-tab="authelia">Authelia</button>
+      <button role="tab" id="tab-cloudflare" aria-controls="panel" data-tab="cloudflare">Cloudflare</button>
+      <button role="tab" id="tab-crowdsec" aria-controls="panel" data-tab="crowdsec">CrowdSec</button>
+      <button role="tab" id="tab-logs" aria-controls="panel" data-tab="logs">로그</button>
+      <button role="tab" id="tab-gilmok" aria-controls="panel" data-tab="gilmok">설정</button>
+    </nav>
     <div class="topbar-center" id="pending-area" aria-live="polite"></div>
     <div class="topbar-right">
       <div id="theme-pick" class="theme-pick" role="radiogroup" aria-label="화면 테마 (이 브라우저에만 저장)"></div>
@@ -80,16 +93,6 @@
     </div>
   </header>
 
-  <nav class="tabs" role="tablist" aria-label="메뉴" id="tabs">
-    <button role="tab" id="tab-dashboard" aria-controls="panel" data-tab="dashboard">대시보드</button>
-    <button role="tab" id="tab-services" aria-controls="panel" data-tab="services">서비스</button>
-    <button role="tab" id="tab-caddy" aria-controls="panel" data-tab="caddy">Caddy</button>
-    <button role="tab" id="tab-authelia" aria-controls="panel" data-tab="authelia">Authelia</button>
-    <button role="tab" id="tab-cloudflare" aria-controls="panel" data-tab="cloudflare">Cloudflare</button>
-    <button role="tab" id="tab-crowdsec" aria-controls="panel" data-tab="crowdsec">CrowdSec</button>
-    <button role="tab" id="tab-logs" aria-controls="panel" data-tab="logs">로그</button>
-    <button role="tab" id="tab-gilmok" aria-controls="panel" data-tab="gilmok">설정</button>
-  </nav>
 
   <main id="panel" class="panel" role="tabpanel" tabindex="-1"></main>
 </div>

@@ -212,7 +212,7 @@ func managedCaddyBase(st Settings, o map[string]string, hasToken bool) string {
 		g = append(g, "\tservers {\n\t\ttrusted_proxies static "+cloudflareIPv4+"\n\t\tclient_ip_headers CF-Connecting-IP\n\t}")
 	}
 	var sb strings.Builder
-	sb.WriteString("# 길목이 설치한 Caddy (관리형) — 전역 옵션과 스니펫. Caddy 탭 › 전역 설정에서 고칠 수 있습니다.\n")
+	sb.WriteString("# 길목이 설치한 Caddy (관리형) — 전역 옵션과 스니펫. Caddy 탭 › Caddy 설정에서 고칠 수 있습니다.\n")
 	if len(g) > 0 {
 		sb.WriteString("{\n" + strings.Join(g, "\n") + "\n}\n")
 	}

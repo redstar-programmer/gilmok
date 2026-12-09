@@ -219,6 +219,11 @@ function stackCard(name, onChanged) {
             b.addEventListener('click', () => openComposeEditor(name, v.label, () => draw()));
             return b;
           })(),
+          ...(name === 'authelia' ? [['config', 'configuration.yml…', !canSys], ['users', 'users_database.yml…', !can('authelia_users')]].map(([which, text, off]) => {
+            const b = h('button', { type: 'button', class: 'btn sm', disabled: off || running || v.state !== 'running', title: v.state !== 'running' ? '컨테이너가 실행 중일 때 고칠 수 있습니다 (저장하면 검증·재시작·실패 시 되돌림)' : `${text.replace('…', '')} 을(를) 화면에서 고칩니다` }, text);
+            b.addEventListener('click', () => openAutheliaFileEditor(which, () => draw()));
+            return b;
+          }) : []),
           btn('제거…', 'remove', 'danger'))),
       job ? h('details', { class: 'stack-last', open: running || job.state === 'fail' }, h('summary', null, `마지막 작업: ${stackActionLabel(job.action)} (${job.state === 'ok' ? '완료' : job.state === 'fail' ? '실패' : '진행 중'})`), log) : null);
     if (running) log.start();

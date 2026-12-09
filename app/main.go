@@ -141,6 +141,14 @@ func (app *App) handler() http.Handler {
 	api.HandleFunc("PUT /api/settings", app.saveSettings) // step-up checked inside for security fields
 	api.HandleFunc("POST /api/import", S(app.importExisting))
 	api.HandleFunc("GET /api/fs/browse", app.getFSBrowse)
+	api.HandleFunc("GET /api/docker/locate", app.getDockerLocate)
+	api.HandleFunc("GET /api/authelia/files/{file}", app.getAutheliaFile)
+	api.HandleFunc("PUT /api/authelia/files/{file}", S(app.putAutheliaFile))
+	api.HandleFunc("GET /api/authelia/options", app.getAutheliaOptions)
+	api.HandleFunc("PUT /api/authelia/options", S(app.putAutheliaOptions))
+	api.HandleFunc("GET /api/caddy/options", app.getCaddyOptions)
+	api.HandleFunc("PUT /api/caddy/options", app.putCaddyOptions)
+	api.HandleFunc("POST /api/authelia/import", S(app.postAutheliaImport))
 	api.HandleFunc("POST /api/import/sites", app.postImportSites)
 	api.HandleFunc("POST /api/import/sites/apply", app.postImportSitesApply)
 	api.HandleFunc("GET /api/plan", app.getPlan)
@@ -172,6 +180,7 @@ func (app *App) handler() http.Handler {
 	api.HandleFunc("POST /api/stacks/caddy/ca", S(app.postCaddyCA))
 	api.HandleFunc("GET /api/stacks/{name}/logs", app.getStackLogs)
 	api.HandleFunc("POST /api/stacks/caddy/mtls", S(app.postCaddyMTLS))
+	api.HandleFunc("POST /api/stacks/{name}/use", S(app.postStackUse))
 	api.HandleFunc("POST /api/stacks/{name}/{action}", S(app.postStackAction))
 	api.HandleFunc("POST /api/crowdsec/bouncer", S(app.postCSBouncer))
 	api.HandleFunc("POST /api/crowdsec/machine", S(app.postCSMachine))
@@ -528,15 +537,30 @@ func (a *App) importExisting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// optional body {name, content}: a Caddyfile chosen on the user's PC — read only, nothing is written
+	// {path}: a file on this server; {container}: the Caddyfile an existing Caddy container loads
 	var up struct {
-		Name    string `json:"name"`
-		Content string `json:"content"`
+		Name      string `json:"name"`
+		Content   string `json:"content"`
+		Path      string `json:"path"`
+		Container string `json:"container"`
 	}
 	if r.ContentLength != 0 && r.Body != nil {
 		if err := readJSON(r, &up); err != nil && !errors.Is(err, io.EOF) {
 			fail(w, 400, err)
 			return
 		}
+	}
+	if up.Path != "" || up.Container != "" {
+		if !a.auth.can(r, "system") {
+			fail(w, 403, errors.New("서버의 파일·컨테이너에서 가져오려면 「연결·시스템」 권한이 필요합니다"))
+			return
+		}
+		content, err := a.readCaddySource(r.Context(), up.Path, up.Container)
+		if err != nil {
+			fail(w, 400, err)
+			return
+		}
+		up.Content = content
 	}
 	var src []byte
 	if up.Content != "" {
@@ -638,7 +662,7 @@ func (a *App) importExisting(w http.ResponseWriter, r *http.Request) {
 			base = nb
 			warns = append(warns, "기본 골격을 이 Caddy에 맞춤: "+strings.Join(changes, ", "))
 		}
-		warns = append([]string{"길목이 설치한 Caddy라 기본 골격(전역 옵션·스니펫)은 지금 것을 그대로 두고 사이트만 가져왔습니다 — 가져온 파일의 전역 옵션이 더 필요하면 Caddy 탭 › 전역 설정에서 옮기세요"}, warns...)
+		warns = append([]string{"길목이 설치한 Caddy라 기본 골격(전역 옵션·스니펫)은 지금 것을 그대로 두고 사이트만 가져왔습니다 — 가져온 파일의 전역 옵션이 더 필요하면 Caddy 탭 › Caddy 설정에서 옮기세요"}, warns...)
 	}
 	if arec := d0.Stacks["authelia"]; arec != nil {
 		target := arec.Container + ":9091"

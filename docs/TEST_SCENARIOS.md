@@ -952,3 +952,29 @@ go test -count=1 -run 'Groups|Bulk' ./...   # 일부
 | OPS-B1/B2 | 백업 파일 0600, 받은 파일에 비밀 없음 | ✅ |
 | OPS-R1 | 컨테이너 안 `gilmok reset-password` → 임시 비밀번호 로그인 → 변경 강제 게이트 | ✅ |
 | OPS-P2/P3 | 옵션 가득한 사이트 45개 적용(검증·백업·reload) 0.2초, 새 사이트 응답(허용 목록 밖 403) | ✅ |
+
+## LOC — 기존 컨테이너의 파일 위치 · 같은 종류 충돌 · Authelia 파일 편집 (2026-12-08)
+
+`locate.go`, `stack_conflict.go`, `authfiles.go`, `authfiles_test.go`
+
+| ID | 내용 | 자동화 |
+|---|---|---|
+| LOC-01 | 컨테이너의 `--config` 인자 + 마운트 → 호스트 경로 → 길목이 보는 경로. configuration.yml의 `authentication_backend.file.path`(`{{ secret }}` 템플릿이 있어도)로 사용자 파일 위치 | ✅ `TestLocateFilesFromMounts`, `TestAutheliaUsersPathFromTemplateConfig` |
+| LOC-02 | 마운트 없이 이미지 안에 있는 파일 → 경로를 채우지 않고 안내 | ✅ |
+| LOC-03 | 실제 Docker Desktop bind(Windows 경로) inspect 결과로 위치 찾기 | ✅ 수동(임시 컨테이너) |
+| SAME-01 | 설치 사전 점검: 같은 종류 컨테이너가 있으면 warn, 대상 네트워크에서 서비스 이름(authelia 등)으로 응답하는 **실행 중** 컨테이너가 있으면 fail, 정지된 것은 warn, 다시 설치하는 자기 자신은 제외 | ✅ `TestPreflightSameKindAuthelia` |
+| SAME-02 | 관리형 Authelia는 쿠키 이름 `gilmok_authelia_session` (같은 도메인의 다른 Authelia와 로그인 쿠키가 겹치지 않게) | — |
+| AFILE-01 | 비밀값 가림: `*_secret`·`password`·`key`(PEM 블록 포함)·토큰은 `'***'`, `{{ secret }}` 템플릿·주석은 그대로, 왕복하면 원문과 같음 | ✅ `TestYAMLSecretMaskRoundTrip` |
+| AFILE-02 | 사용자 파일: 해시가 응답에 없음, 순서를 바꿔도 사용자별 해시 복원, 평문 새 비밀번호는 argon2id로, 모르는 `***`·groups 문자열은 400·파일 불변 | ✅ `TestAutheliaFilesAPI` |
+| AFILE-03 | 설정 파일: access_control 편집은 현재 블록으로 되돌리고 알림, 나머지는 검증→백업→쓰기→재시작, 시작 실패면 되돌림 | ✅ |
+| AFILE-04 | 보기 전용 계정은 두 파일 모두 읽기 403 | ✅ |
+| AOPT-01 | 줄 단위 YAML 편집: 값 교체(뒤 주석 유지)·부모 들여쓰기 따라 새 키·목록 뒤에 넣기·없는 부모 만들기·`{}` 빈 매핑을 블록으로·삭제 후 빈 부모 정리, `{{ secret }}`·주석·access_control 불변 | ✅ `TestYAMLEditPreservesText` |
+| AOPT-02 | Authelia 설정 폼: 형식 검사(bool·정수 범위·목록·기간·한 줄·템플릿 금지), 알림 방법 전환 시 다른 쪽 블록 삭제·SMTP 필수값, 빈 비밀값은 그대로 | ✅ `TestAutheliaOptionsApply` |
+| AOPT-03 | API: 저장 → 파일 반영·재시작, 시작 실패면 되돌림, 비밀값은 응답에 없음, 보기 전용 403 | ✅ `TestAutheliaOptionsAPI` |
+| AOPT-04 | 실제 dev Authelia 설정에 43개 항목을 모두 넣고 `authelia config validate` 통과 | ✅ 수동(실제 컨테이너) |
+| COPT-01 | Caddy 전역 옵션 블록 줄 단위 편집: 값 교체(뒤 주석 유지)·중첩 블록(servers.timeouts) 만들기·플래그 켜고 끄기·빈 블록·빈 전역 블록 정리, 스니펫·acme_dns·한 줄 블록(admin … { })은 그대로(한 줄 블록은 「직접 편집」), `{ } #` 주입 거부 | ✅ `TestCaddyGlobalEdit` |
+| COPT-02 | API: 저장 전 Caddy로 Caddyfile 전체 검증 → 실패면 저장 안 함, 성공이면 「적용 대기」, 보기 전용 403 | ✅ `TestCaddyOptionsAPI` |
+| COPT-03 | 실제 dev Caddyfile에 22개 항목을 넣고 `caddy validate` 통과 | ✅ 수동(실제 컨테이너) |
+| AIMP-01 | Authelia 가져오기: 미리보기(설정 항목 차이·비밀값 숨김·접근 규칙으로 바뀌는 서비스)는 파일을 바꾸지 않음, 「설정 항목만」은 경로·템플릿·access_control 유지, 「파일 전체」는 access_control만 길목 것, 시작 실패면 되돌림 | ✅ `TestAutheliaImport` |
+| AIMP-02 | 사용자 가져오기: 합치기(같은 아이디 유지 / 덮어쓰기), 전부 바꾸기 미리보기의 삭제 목록, 새 그룹 등록, 서버 경로는 데이터 폴더·/proc 거부, 보기 전용 403 | ✅ `TestAutheliaImport` |
+| SRC-01 | 연결 단계 「길목이 설치한 것 / 기존 컨테이너」: `/api/stacks`의 관리형 설정값, `POST /api/stacks/{name}/use`(설치 안 했으면 404), 기존 컨테이너 Caddyfile 가져오기(마운트된 파일 / 컨테이너 안 `cat`), 서버 경로(데이터 폴더 거부), 잘못된 컨테이너 이름 400, 보기 전용 403 | ✅ `TestStackUseAndCaddyImportSources` |

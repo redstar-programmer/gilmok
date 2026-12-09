@@ -711,7 +711,12 @@ func hostnameSelf() (string, error) {
 		ctx, cancel := withTimeout(5 * time.Second)
 		defer cancel()
 		out, err := docker(ctx, nil, nil, "inspect", "-f", "{{.Name}}", h)
-		selfName, selfNameErr = strings.TrimPrefix(strings.TrimSpace(out), "/"), err
+		if err != nil {
+			// not a container (Gilmok runs on the host): the CLI's error text is not a name
+			selfNameErr = err
+			return
+		}
+		selfName = strings.TrimPrefix(strings.TrimSpace(out), "/")
 	})
 	return selfName, selfNameErr
 }
