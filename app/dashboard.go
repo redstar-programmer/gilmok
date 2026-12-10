@@ -691,34 +691,59 @@ func (a *App) containersData(wd Widget) map[string]any {
 }
 
 var (
-	selfNameOnce sync.Once
-	selfName     string
-	selfNameErr  error
+	selfMu      sync.Mutex
+	selfName    string
+	selfNameErr error
+	selfFixed   bool      // a name was found (or set by a test) — never looked up again
+	selfTried   time.Time // last failed lookup
 )
 
-// hostnameSelf: this container's name (cached; one docker inspect per process).
+// inContainer: Docker leaves /.dockerenv in every container.
+var inContainer = func() bool { _, err := os.Stat("/.dockerenv"); return err == nil }
+
+// hostnameSelf: this container's name. A found name is kept for the life of the process; a failed
+// lookup inside a container is retried (at most every 30 s) — right after a host reboot the Docker
+// socket may not answer yet, and caching that failure left e.g. the access check without the
+// gateways of the container's other networks until the next restart.
 func hostnameSelf() (string, error) {
-	selfNameOnce.Do(func() {
-		if v := env("GM_SELF_CONTAINER", ""); v != "" {
-			selfName = v
-			return
-		}
-		h, err := os.Hostname()
-		if err != nil {
-			selfNameErr = err
-			return
-		}
-		ctx, cancel := withTimeout(5 * time.Second)
-		defer cancel()
-		out, err := docker(ctx, nil, nil, "inspect", "-f", "{{.Name}}", h)
-		if err != nil {
-			// not a container (Gilmok runs on the host): the CLI's error text is not a name
-			selfNameErr = err
-			return
-		}
-		selfName = strings.TrimPrefix(strings.TrimSpace(out), "/")
-	})
-	return selfName, selfNameErr
+	selfMu.Lock()
+	defer selfMu.Unlock()
+	if selfFixed || (selfNameErr != nil && (!inContainer() || time.Since(selfTried) < 30*time.Second)) {
+		return selfName, selfNameErr
+	}
+	if v := env("GM_SELF_CONTAINER", ""); v != "" {
+		selfName, selfNameErr, selfFixed = v, nil, true
+		return selfName, nil
+	}
+	h, err := os.Hostname()
+	if err != nil {
+		selfNameErr, selfTried = err, time.Now()
+		return "", err
+	}
+	ctx, cancel := withTimeout(5 * time.Second)
+	defer cancel()
+	out, err := docker(ctx, nil, nil, "inspect", "-f", "{{.Name}}", h)
+	if err != nil {
+		// not a container (Gilmok runs on the host), or the socket is not ready yet:
+		// the CLI's error text is not a name
+		selfName, selfNameErr, selfTried = "", err, time.Now()
+		return "", err
+	}
+	selfName, selfNameErr, selfFixed = strings.TrimPrefix(strings.TrimSpace(out), "/"), nil, true
+	return selfName, nil
+}
+
+// setSelfName: tests.
+func setSelfName(n string) (restore func()) {
+	selfMu.Lock()
+	prev, prevErr, prevFixed := selfName, selfNameErr, selfFixed
+	selfName, selfNameErr, selfFixed = n, nil, true
+	selfMu.Unlock()
+	return func() {
+		selfMu.Lock()
+		selfName, selfNameErr, selfFixed = prev, prevErr, prevFixed
+		selfMu.Unlock()
+	}
 }
 
 func (a *App) certsData() map[string]any {

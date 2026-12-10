@@ -53,9 +53,9 @@ type migratePlan struct {
 	State     string        `json:"state"`
 	Items     []migrateItem `json:"items"`
 	Users     int           `json:"users"`
-	Groups    []string      `json:"groups"`    // groups of the users not registered in Gilmok yet
-	Rules     []string      `json:"rules"`     // services whose policy / groups the old rules change
-	Services  []string      `json:"services"`  // services / snippet that pointed at the old container
+	Groups    []string      `json:"groups"`   // groups of the users not registered in Gilmok yet
+	Rules     []string      `json:"rules"`    // services whose policy / groups the old rules change
+	Services  []string      `json:"services"` // services / snippet that pointed at the old container
 	Warnings  []string      `json:"warnings"`
 
 	files  map[string][]byte // path relative to the stack folder → content

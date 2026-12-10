@@ -27,7 +27,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-var version = "0.2.4"
+var version = "0.2.5"
 
 func main() {
 	if runCLI(os.Args) { // gilmok reset-password … (recovery.go)

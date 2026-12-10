@@ -65,6 +65,7 @@ type Auth struct {
 	gwMu     sync.Mutex
 	gateways []net.IP
 	gwAt     time.Time
+	gwFull   bool // gateways include the Docker answer (all networks)
 	denyLog  map[string]time.Time
 }
 
@@ -111,10 +112,18 @@ func peerIP(r *http.Request) string {
 func (a *Auth) gatewayIPs() []net.IP {
 	a.gwMu.Lock()
 	defer a.gwMu.Unlock()
-	if time.Since(a.gwAt) < 5*time.Minute && a.gwAt.Year() > 2000 {
+	// a lookup without the Docker answer (only the default route) is kept for 30 s, a full one 5 min:
+	// a container on several networks gets host-published ports from the gateway of whichever
+	// network Docker picked, which need not be the default route's
+	ttl := 5 * time.Minute
+	if !a.gwFull {
+		ttl = 30 * time.Second
+	}
+	if time.Since(a.gwAt) < ttl && a.gwAt.Year() > 2000 {
 		return a.gateways
 	}
 	a.gwAt = time.Now()
+	a.gwFull = false
 	// the default route works without the Docker socket (a plain `docker run -p` of the image)
 	gws := defaultRouteGateways()
 	if name, err := hostnameSelf(); err == nil && name != "" {
@@ -123,6 +132,7 @@ func (a *Auth) gatewayIPs() []net.IP {
 		if out, err := docker(ctx, nil, nil, "inspect", "-f", "{{json .NetworkSettings.Networks}}", name); err == nil {
 			var nets map[string]struct{ Gateway string }
 			if json.Unmarshal([]byte(out), &nets) == nil {
+				a.gwFull = true
 				for _, n := range nets {
 					if ip := net.ParseIP(n.Gateway); ip != nil && !containsIP(gws, ip) {
 						gws = append(gws, ip)
@@ -130,6 +140,8 @@ func (a *Auth) gatewayIPs() []net.IP {
 				}
 			}
 		}
+	} else if !inContainer() {
+		a.gwFull = true // Gilmok on the host: nothing more to learn
 	}
 	if len(gws) > 0 {
 		a.gateways = gws

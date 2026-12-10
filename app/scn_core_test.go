@@ -253,10 +253,7 @@ func TestScnServices(t *testing.T) {
 	f.set(func(d *Data) { d.Settings.Domain = "example.com" })
 	boss.must(400, "PUT", "/api/services/nope", `{"subdomain":"z","upstream":"z:1","exposure":"public"}`)
 	boss.must(404, "DELETE", "/api/services/nope", "")
-	selfNameOnce.Do(func() {})
-	prev := selfName
-	selfName = "gm-self"
-	t.Cleanup(func() { selfName = prev })
+	t.Cleanup(setSelfName("gm-self"))
 	m := boss.must(200, "POST", "/api/services", `{"subdomain":"gilmok","upstream":"gm-self:8080","exposure":"tailscale","enabled":true}`)
 	if f.app.store.Snapshot().Settings.SecSelfService != m["id"] {
 		t.Fatal("SVC-15: own site not detected")

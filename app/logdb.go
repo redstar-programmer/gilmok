@@ -214,10 +214,14 @@ func (l *LogDB) Event(e Event) {
 	}
 	// mirror to the container log as well (docker logs gilmok)
 	log.Printf("[%s/%s] %s %s %s%s", e.Cat, e.Level, e.Action, e.Target, e.Msg, func() string {
+		s := ""
 		if e.Actor != "" {
-			return " (" + e.Actor + ")"
+			s += " (" + e.Actor + ")"
 		}
-		return ""
+		if e.IP != "" {
+			s += " ip=" + e.IP
+		}
+		return s
 	}())
 	if l == nil {
 		return
