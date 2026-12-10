@@ -696,12 +696,12 @@ function renderTopbar() {
   if (up.count > 0) {
     const b = h('button', { type: 'button', class: 'top-pill update' }, `↑ 업데이트 ${up.count}`);
     b.addEventListener('click', openUpdates);
-    const avail = (up.items || []).filter((it) => it.available);
+    const avail = updGroups(up.items).filter((g) => g.available);
     area.append(hoverTip(b, () => h('div', { class: 'tip-body' },
       h('b', null, `새 이미지 ${avail.length || up.count}건`),
-      h('ul', { class: 'tip-list' }, avail.map((it) => h('li', null,
-        h('b', null, (UPD_TARGET[it.target] || [it.target])[0]), ` · ${it.container}`,
-        h('div', { class: 'tip-sub mono' }, `${it.built ? '베이스 ' : ''}${it.image}${it.local ? ` · 현재 ${it.local}` : ''}${it.remote ? ` → ${it.remote}` : ''}`)))),
+      h('ul', { class: 'tip-list' }, avail.map((g) => h('li', null,
+        h('b', null, (UPD_TARGET[g.target] || [g.target])[0]), ` · ${g.container}`,
+        g.items.filter((it) => it.available).map((it) => h('div', { class: 'tip-sub mono' }, updLine(it, true)))))),
       h('p', { class: 'tip-foot' }, '눌러서 자세히 보기'))));
   }
 }
@@ -806,6 +806,26 @@ function autoUpdateBox() {
     last ? h('p', { class: 'small' }, `마지막 자동 실행 ${fmtTime(last.at)} — ${(last.results || []).join(' · ')}`) : null);
 }
 
+/**
+ * One entry per container: an image built from a multi-stage Dockerfile (Caddy with plugins:
+ * caddy:builder + caddy:latest) is checked base by base, but it is still one container to update.
+ */
+function updGroups(items) {
+  const out = [];
+  const by = {};
+  for (const it of items || []) {
+    const k = `${it.target}|${it.container}`;
+    if (!by[k]) { by[k] = { target: it.target, container: it.container, items: [] }; out.push(by[k]); }
+    by[k].items.push(it);
+  }
+  for (const g of out) {
+    g.available = g.items.some((x) => x.available);
+    g.err = g.items.filter((x) => x.err).map((x) => x.err).join(' · ');
+  }
+  return out;
+}
+const updLine = (it, arrow) => `${it.built ? '베이스 ' : ''}${it.image}${it.local ? ` · 현재 ${it.local}` : ''}${it.remote ? (arrow ? ` → ${it.remote}` : ` · 최신 ${it.remote}`) : ''}`;
+
 async function openUpdates() {
   const body = h('div', { class: 'stack' });
   const close = h('button', { type: 'button', class: 'btn primary' }, '닫기');
@@ -816,7 +836,7 @@ async function openUpdates() {
     const items = u.items || [];
     body.replaceChildren(
       h('p', { class: 'muted small' }, u.checked && !u.checked.startsWith('0001') ? `마지막 확인 ${fmtTime(u.checked)} · 레지스트리의 최신 이미지와 비교 (12시간마다 자동)` : '아직 확인하지 않았습니다'),
-      items.length ? h('ul', { class: 'checks' }, items.map((it) => {
+      items.length ? h('ul', { class: 'checks' }, updGroups(items).map((it) => {
         const [label] = UPD_TARGET[it.target] || [it.target];
         // update right here (same as the component tab: pull / build → recreate → check, back to the old image on failure)
         const go = it.available && can('system') ? h('button', { type: 'button', class: 'btn sm primary' }, '지금 업데이트') : null;
@@ -832,7 +852,7 @@ async function openUpdates() {
           h('span', { class: 'chk-mark', 'aria-hidden': 'true' }, it.err ? '?' : it.available ? '↑' : '✓'),
           h('div', { class: 'chk-text' },
             h('b', null, `${label} · ${it.container} `, it.available ? h('span', { class: 'badge warn' }, '새 버전 있음') : it.err ? h('span', { class: 'badge muted' }, '확인 불가') : h('span', { class: 'badge ok' }, '최신')),
-            h('span', { class: 'chk-detail mono' }, `${it.built ? '베이스 ' : ''}${it.image}${it.local ? ` · 현재 ${it.local}` : ''}${it.remote ? ` · 최신 ${it.remote}` : ''}`),
+            it.items.map((x) => h('span', { class: 'chk-detail mono' }, `${updLine(x)}${x.available ? ' ↑' : ''}`)),
             it.err ? h('span', { class: 'chk-detail' }, it.err) : null),
           go);
       })) : h('p', { class: 'muted' }, '확인할 컨테이너가 없습니다. 「지금 확인」을 눌러 보세요.'),
