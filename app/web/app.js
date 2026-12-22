@@ -144,7 +144,8 @@ function reauthDialog(reason) {
 }
 
 async function apiOnce(method, path, body) {
-  const opt = { method, headers: {}, credentials: 'same-origin' };
+  // manual: Gilmok's API never redirects — a redirect is the proxy's login (Authelia) taking over
+  const opt = { method, headers: {}, credentials: 'same-origin', redirect: 'manual' };
   if (method !== 'GET') opt.headers['X-GM'] = '1';
   if (body !== undefined) {
     opt.headers['Content-Type'] = 'application/json';
@@ -156,6 +157,14 @@ async function apiOnce(method, path, body) {
   } catch {
     throw new ApiError('서버에 연결할 수 없습니다');
   }
+  // the request never reached Gilmok: the proxy in front (Caddy + Authelia) wants a new login.
+  // Authelia answers a page request with a redirect, an API-like one with 401 — neither carries
+  // Gilmok's build header
+  if (res.type === 'opaqueredirect' || (res.status === 401 && !res.headers.get('X-GM-Build'))) {
+    proxyLoginLost();
+    throw new ApiError('Authelia 로그인이 만료되었습니다 — 다시 로그인하세요', { proxyAuth: true });
+  }
+  proxyLoginBack();
   noteBuild(res.headers.get('X-GM-Build'));
   const text = await res.text();
   let data = null;
@@ -193,6 +202,24 @@ function noteBuild(b) {
   buildBanner = h('div', { class: 'toast warn sticky', role: 'status' },
     h('span', null, '길목이 업데이트되었습니다 — 새 화면을 쓰려면 새로고침하세요.'), btn);
   $('#toasts').append(buildBanner);
+}
+
+// ======================================================================= proxy login (Authelia) expired
+
+let proxyBanner = null;
+function proxyLoginLost() {
+  if (proxyBanner) return;
+  const btn = h('button', { type: 'button', class: 'btn sm primary' }, '다시 로그인');
+  // a page load goes through Authelia's login and comes back here
+  btn.addEventListener('click', () => location.reload());
+  proxyBanner = h('div', { class: 'toast warn sticky', role: 'alert' },
+    h('span', null, 'Authelia 로그인이 만료되어 화면이 길목에 닿지 못합니다. 서버의 로그 수집은 계속됩니다. 덜 자주 묻게 하려면 Authelia 로그인 때 「로그인 유지」를 켜거나, Authelia 설정 › 세션의 만료 시간을 늘리세요.'), btn);
+  $('#toasts').append(proxyBanner);
+}
+function proxyLoginBack() {
+  if (!proxyBanner) return;
+  proxyBanner.remove();
+  proxyBanner = null;
 }
 
 // ======================================================================= toasts

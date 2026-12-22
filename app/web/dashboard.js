@@ -1669,6 +1669,13 @@ function paintStream() {
   }
   if (DASH.at) { chip.replaceChildren(statusPill('warn', '정한 기간 — 자동 새로고침 안 함')); return; }
   if (!statsSource()) { chip.replaceChildren(h('span', { class: 'muted small' }, '요청 통계 수집 안 함')); return; }
+  if (DASH.linkErr) {
+    const e = DASH.linkErr;
+    chip.replaceChildren(statusPill('warn', e.data && e.data.proxyAuth
+      ? 'Authelia 로그인 만료 — 화면 갱신 멈춤 (서버 수집은 계속)'
+      : `화면 갱신 멈춤 — ${e.message} (서버 수집과는 별개)`));
+    return;
+  }
   // canary: Gilmok's own test request every 15 minutes — proves requests really reach the log
   const c = s.canary;
   const canary = c && s.ok ? (c.ok
@@ -1692,11 +1699,13 @@ async function pollDash(now) {
       if (gen !== DASH.gen) return;
       DASH.data = r.data;
       DASH.stream = r.stream;
+      DASH.linkErr = null;
       paintStream();
       paintAll();
     } catch (ex) {
       if (gen !== DASH.gen) return;
-      DASH.stream = { ok: false, error: ex.message };
+      // the browser could not reach Gilmok — the server keeps collecting; say which side broke
+      DASH.linkErr = ex;
       paintStream();
     }
   }
