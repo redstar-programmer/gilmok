@@ -79,10 +79,10 @@ const AOPT_DEPS = {
 };
 
 const AOPT_GROUPS = [
-  ['일반 · 세션', ['general', 'session']],
-  ['로그인 보안', ['regulation', 'totp', 'webauthn']],
-  ['사용자 · 비밀번호', ['users', 'pwpolicy', 'identity']],
-  ['알림 · 시간', ['notifier', 'ntp']],
+  ['일반 · 세션', ['general', 'session'], 'sliders'],
+  ['로그인 보안', ['regulation', 'totp', 'webauthn'], 'shield'],
+  ['사용자 · 비밀번호', ['users', 'pwpolicy', 'identity'], 'user'],
+  ['알림 · 시간', ['notifier', 'ntp'], 'mail'],
 ];
 
 function autheliaOptionsPanel(onState) {
@@ -215,22 +215,28 @@ function autheliaOptionsPanel(onState) {
   };
 
   const grid = h('div', { class: 'aopt-grid' });
-  const groupButtons = AOPT_GROUPS.map(([label], i) => {
-    const button = h('button', { type: 'button', class: 'btn ghost' }, label);
-    button.addEventListener('click', () => { group = i; draw(); });
-    return button;
+  const secOf = (id) => AOPT_SECTIONS.find((sec) => sec.id === id);
+  const nav = optMenu('Authelia 설정 분류', AOPT_GROUPS.map(([label, ids, ic]) => ({ label, icon: ic, sub: ids.map((id) => secOf(id).title).join(' · ') })),
+    (i) => { group = i; draw(); });
+  const layout = h('div', { class: 'opt-layout' }, nav, grid);
+  // pending changes per category (the menu shows them)
+  const groupCounts = () => AOPT_GROUPS.map(([, ids]) => {
+    const paths = new Set(ids.flatMap((id) => (secOf(id).items || []).map((it) => it.p)));
+    let n = draft().filter(([p]) => paths.has(p) || (ids.includes('notifier') && p.startsWith('notifier.'))).length;
+    if (ids.includes('notifier') && notifier !== data.notifier) n++;
+    return n;
   });
-  const nav = h('nav', { class: 'aopt-nav', 'aria-label': 'Authelia 설정 분류' }, groupButtons);
   const refresh = () => {
     for (const r of rows) r.sync();
     const n = draft().length + Number(notifier !== data.notifier);
     bar.hidden = n === 0;
     fill(bar.querySelector('.aopt-count'), `바뀐 항목 ${n}개`);
+    nav.counts(groupCounts());
     if (onState) onState(n);
   };
   const draw = () => {
     rows.length = 0;
-    groupButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === group)));
+    nav.select(group);
     const cards = AOPT_GROUPS[group][1].map((id) => AOPT_SECTIONS.find((sec) => sec.id === id)).map((sec) => h('section', { class: 'aopt-card' },
       h('div', { class: 'aopt-head' }, icon(sec.icon), h('h3', null, sec.title)),
       sec.desc ? h('p', { class: 'hint' }, sec.desc) : null,
@@ -285,7 +291,7 @@ function autheliaOptionsPanel(onState) {
         im.addEventListener('click', () => openAutheliaImport(() => load()));
         return h('div', { class: 'row wrap' }, im, b);
       })());
-    box.replaceChildren(head, nav, grid, logBox, bar);
+    box.replaceChildren(head, layout, logBox, bar);
     draw();
   };
   box.append(spinnerRow('Authelia 설정 읽는 중…'));

@@ -20,6 +20,7 @@ type App struct {
 	cf      *CF
 	dataDir string
 	applyMu sync.Mutex // one apply/update at a time
+	updJob  updateJob  // the image update running in the background (POST/GET /api/system/update)
 	usersMu sync.Mutex // Authelia users: read-modify-write of users_database.yml
 	cfwafMu sync.Mutex // Cloudflare WAF rules apply
 	mapc    mapChecker // network map: device status checks

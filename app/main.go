@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode/utf8"
@@ -27,7 +28,7 @@ import (
 //go:embed web
 var webFS embed.FS
 
-var version = "0.2.6"
+var version = "0.2.7"
 
 func main() {
 	if runCLI(os.Args) { // gilmok reset-password … (recovery.go)
@@ -163,6 +164,7 @@ func (app *App) handler() http.Handler {
 	api.HandleFunc("DELETE /api/users/{name}", S(app.deleteUser))
 	api.HandleFunc("GET /api/system", app.getSystem)
 	api.HandleFunc("POST /api/system/update", S(app.postUpdate))
+	api.HandleFunc("GET /api/system/update", app.getUpdate)
 	api.HandleFunc("GET /api/backups", app.listBackups)
 	api.HandleFunc("GET /api/config/export", app.getConfigExport)
 	api.HandleFunc("POST /api/config/import", S(app.postConfigImport))
@@ -892,24 +894,87 @@ func (a *App) getSystem(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// Image updates run in the background: recreating Caddy also cuts the connection of a screen that
+// reaches Gilmok through that Caddy, so a request that waited for the end lost the answer ("cannot
+// reach the server") although the update went on. POST starts the job; GET /api/system/update
+// gives its progress and result (the screen polls, riding out the seconds Caddy is away).
+type updateJob struct {
+	mu      sync.Mutex
+	running bool
+	target  string
+	started time.Time
+	L       *logger
+	res     map[string]any
+}
+
+func (j *updateJob) view() map[string]any {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	out := map[string]any{"running": j.running, "target": j.target}
+	if !j.started.IsZero() {
+		out["started"] = j.started.UnixMilli()
+	}
+	if j.L != nil {
+		j.L.mu.Lock()
+		out["log"] = append([]string{}, j.L.lines...)
+		j.L.mu.Unlock()
+	}
+	if !j.running && j.res != nil {
+		for k, v := range j.res {
+			out[k] = v
+		}
+	}
+	return out
+}
+
 func (a *App) postUpdate(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Target string }
 	_ = readJSON(r, &in)
-	st := a.store.Snapshot().Settings
-	L := &logger{}
-	a.applyMu.Lock()
-	defer a.applyMu.Unlock()
-	err := a.update(in.Target, st, L)
-	res := map[string]any{}
-	if err == nil {
-		// record the new bases and re-check now, so the answer already carries the new state
-		res["updates"] = a.resetBaselines(in.Target)
+	switch in.Target {
+	case "caddy", "authelia", "crowdsec":
+	default:
+		fail(w, 400, errors.New("알 수 없는 대상"))
+		return
 	}
-	res["log"], res["ok"] = L.lines, err == nil
-	if err != nil {
-		res["error"] = err.Error()
+	j := &a.updJob
+	j.mu.Lock()
+	if j.running {
+		j.mu.Unlock()
+		fail(w, 409, fmt.Errorf("이미 업데이트 중입니다 (%s)", j.target))
+		return
 	}
-	writeJSON(w, 200, res)
+	j.running, j.target, j.started, j.L, j.res = true, in.Target, time.Now(), &logger{}, nil
+	L := j.L
+	j.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		st := a.store.Snapshot().Settings
+		a.applyMu.Lock()
+		err := a.update(in.Target, st, L)
+		a.applyMu.Unlock()
+		res := map[string]any{"ok": err == nil}
+		if err == nil {
+			// record the new bases and re-check now, so the answer already carries the new state
+			res["updates"] = a.resetBaselines(in.Target)
+		} else {
+			res["error"] = err.Error()
+		}
+		j.mu.Lock()
+		j.running, j.res = false, res
+		j.mu.Unlock()
+	}()
+	// a quick answer (nothing to do, an early error) comes back at once; a long one keeps running
+	select {
+	case <-done:
+	case <-time.After(1500 * time.Millisecond):
+	case <-r.Context().Done():
+	}
+	writeJSON(w, 200, j.view())
+}
+
+func (a *App) getUpdate(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, a.updJob.view())
 }
 
 func (a *App) update(target string, st Settings, L *logger) error {

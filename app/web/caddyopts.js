@@ -41,9 +41,9 @@ const COPT_SECTIONS = [
 ];
 
 const COPT_GROUPS = [
-  ['일반 · 로그', ['general', 'log']],
-  ['HTTPS · 인증서', ['https']],
-  ['서버', ['server']],
+  ['일반 · 로그', ['general', 'log'], 'sliders'],
+  ['HTTPS · 인증서', ['https'], 'lock'],
+  ['서버', ['server'], 'globe'],
 ];
 
 const COPT_DEPS = {
@@ -122,12 +122,14 @@ function caddyOptionsPanel(onState) {
   };
 
   const grid = h('div', { class: 'aopt-grid' });
-  const groupButtons = COPT_GROUPS.map(([label], i) => {
-    const b = h('button', { type: 'button', class: 'btn ghost' }, label);
-    b.addEventListener('click', () => { group = i; draw(); });
-    return b;
+  const secOf = (id) => COPT_SECTIONS.find((s) => s.id === id);
+  const nav = optMenu('Caddy 설정 분류', COPT_GROUPS.map(([label, ids, ic]) => ({ label, icon: ic, sub: ids.map((id) => secOf(id).title).join(' · ') })),
+    (i) => { group = i; draw(); });
+  const layout = h('div', { class: 'opt-layout' }, nav, grid);
+  const groupCounts = () => COPT_GROUPS.map(([, ids]) => {
+    const paths = new Set(ids.flatMap((id) => secOf(id).items.map((it) => it.p)));
+    return Object.keys(changes).filter((p) => paths.has(p)).length;
   });
-  const nav = h('nav', { class: 'aopt-nav', 'aria-label': 'Caddy 설정 분류' }, groupButtons);
   const bar = h('div', { class: 'aopt-bar', hidden: true });
   const logBox = h('div');
   const refresh = () => {
@@ -135,11 +137,12 @@ function caddyOptionsPanel(onState) {
     const n = Object.keys(changes).length;
     bar.hidden = n === 0;
     fill(bar.querySelector('.aopt-count'), `바뀐 항목 ${n}개`);
+    nav.counts(groupCounts());
     if (onState) onState(n);
   };
   const draw = () => {
     rows.length = 0;
-    groupButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === group)));
+    nav.select(group);
     grid.replaceChildren(...COPT_GROUPS[group][1].map((id) => COPT_SECTIONS.find((s) => s.id === id)).map((sec) => h('section', { class: 'aopt-card' },
       h('div', { class: 'aopt-head' }, icon(sec.icon), h('h3', null, sec.title)),
       sec.desc ? h('p', { class: 'hint' }, sec.desc) : null,
@@ -194,7 +197,7 @@ function caddyOptionsPanel(onState) {
     if (!writable) notes.push(callout('', '보기 전용 — 「구성 변경」 권한이 있어야 바꿀 수 있습니다.'));
     box.replaceChildren(
       h('p', { class: 'hint' }, '기본 골격의 전역 옵션 블록 { … }에서 이 항목의 줄만 고칩니다. 스니펫·주석·여기 없는 옵션은 그대로 둡니다. 저장은 「적용 대기」에 들어가고, 「적용」할 때 Caddy가 다시 읽습니다.'),
-      ...notes, nav, grid, logBox, bar);
+      ...notes, layout, logBox, bar);
     draw();
   };
   box.append(typeof spinnerRow === 'function' ? spinnerRow('Caddy 설정 읽는 중…') : '');

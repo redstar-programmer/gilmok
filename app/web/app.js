@@ -204,6 +204,65 @@ function noteBuild(b) {
   $('#toasts').append(buildBanner);
 }
 
+// ======================================================================= settings category menu
+
+/** Category menu of a settings screen (Caddy · Authelia settings): a vertical list on the left —
+ *  icon, name, what is inside, how many changes are pending there — that reads as a menu, not as a
+ *  filter. Narrow screens get the same items as a row of tabs. groups: [{label, icon, sub}]. */
+function optMenu(label, groups, onPick) {
+  const nav = h('div', { class: 'opt-menu', role: 'tablist', 'aria-label': label, 'aria-orientation': 'vertical' });
+  const items = groups.map((g, i) => {
+    const badge = h('span', { class: 'opt-menu-badge', hidden: true });
+    const b = h('button', { type: 'button', role: 'tab', class: 'opt-menu-item', 'aria-selected': 'false', tabindex: '-1' },
+      icon(g.icon || 'sliders'),
+      h('span', { class: 'opt-menu-txt' }, h('b', null, g.label), g.sub && g.sub !== g.label ? h('small', null, g.sub) : null),
+      badge,
+      h('span', { class: 'opt-menu-chev', 'aria-hidden': 'true' }, '›'));
+    b.addEventListener('click', () => onPick(i));
+    b.addEventListener('keydown', (e) => {
+      const k = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      const to = e.key === 'Home' ? 0 : e.key === 'End' ? groups.length - 1 : k ? (i + k + groups.length) % groups.length : -1;
+      if (to < 0) return;
+      e.preventDefault();
+      onPick(to);
+      items[to].b.focus();
+    });
+    nav.append(b);
+    return { b, badge };
+  });
+  nav.select = (i) => items.forEach(({ b }, j) => { b.setAttribute('aria-selected', String(i === j)); b.tabIndex = i === j ? 0 : -1; });
+  nav.counts = (counts) => items.forEach(({ badge }, j) => {
+    const n = counts[j] || 0;
+    badge.hidden = !n;
+    badge.textContent = n ? String(n) : '';
+    badge.title = n ? `바뀐 항목 ${n}개` : '';
+  });
+  return nav;
+}
+
+// ======================================================================= image update (background job)
+
+/** Starts an image update and waits for its end. The job runs on the server; recreating Caddy cuts
+ *  this screen's connection for a few seconds when Gilmok is reached through it — keep asking
+ *  until it answers again (up to 5 minutes without an answer). */
+async function runSystemUpdate(target) {
+  let st;
+  try { st = await api('POST', '/api/system/update', { target }); } catch (ex) { return { ok: false, error: ex.message, log: [] }; }
+  let lost = 0;
+  while (st.running) {
+    await new Promise((r) => setTimeout(r, 2000));
+    try {
+      st = await apiOnce('GET', '/api/system/update');
+      lost = 0;
+    } catch (ex) {
+      if (ex.data && ex.data.proxyAuth) return { ok: false, error: 'Authelia 로그인이 풀려 결과를 받지 못했습니다. 업데이트는 서버에서 계속됩니다 — 다시 로그인한 뒤 확인하세요.', log: [] };
+      if (++lost > 150) return { ok: false, error: `업데이트 결과를 받지 못했습니다 — ${ex.message}. 서버에서는 계속 진행 중일 수 있습니다. 잠시 뒤 새로고침해 확인하세요.`, log: [] };
+    }
+  }
+  if (st.target && st.target !== target) return { ok: false, error: `다른 업데이트(${st.target})의 결과입니다. 잠시 뒤 다시 확인하세요.`, log: st.log || [] };
+  return st;
+}
+
 // ======================================================================= proxy login (Authelia) expired
 
 let proxyBanner = null;
@@ -869,7 +928,7 @@ async function openUpdates() {
         const go = it.available && can('system') ? h('button', { type: 'button', class: 'btn sm primary' }, '지금 업데이트') : null;
         if (go) go.addEventListener('click', () => busy(go, async () => {
           let res;
-          try { res = await api('POST', '/api/system/update', { target: it.target }); } catch (ex) { res = { ok: false, error: ex.message, log: [] }; }
+          res = await runSystemUpdate(it.target);
           try { await refreshState(); } catch { /* ignore */ }
           toast(res.ok ? `${label} 업데이트 완료` : `${label} 업데이트 실패 — ${res.error || ''}`, res.ok ? 'ok' : 'err', 9000);
           draw((S.state && S.state.updates) || {});
@@ -2763,7 +2822,7 @@ function updateBlock(target, onState) {
   });
   async function runUpdate(btn) {
     let res;
-    try { res = await busy(btn, () => api('POST', '/api/system/update', { target })); } catch (ex) { res = { ok: false, error: ex.message, log: [] }; }
+    res = await busy(btn, () => runSystemUpdate(target));
     // the answer already carries the re-checked state: refresh it before showing anything
     try { await refreshState(); } catch { /* ignore */ }
     showResult(res.ok ? `${name} 업데이트 완료` : `${name} 업데이트 실패`, res, res.ok ? null : manualUpdateHelp(target));
